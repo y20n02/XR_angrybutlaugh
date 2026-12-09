@@ -590,3 +590,59 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
   .howto-panel .how-head { display: inline; margin: 0 10px 0 0; }
   .howto-scene .text-button { margin-top: 6px; }
 }
+
+/* [추가 김홍경 12/09] 피버타임 즉시 피드백
+   - 정답(hit): 맞힌 문구가 초록빛으로 터지며 "명중! COMBO ×n", 레인·입력창이 초록으로 반짝
+   - 오답(wrong): 떨어지는 문구와 입력창이 빨갛게 흔들리고 "오타! 다시!"
+   - 선 넘음(miss): 문구가 선 위에서 회색으로 부서지며 "MISS", 레인이 빨갛게 흔들림
+   a/b 두 벌은 같은 효과가 연달아 나와도 애니메이션이 다시 재생되게 하려는 것 */
+.fever-fx { position: absolute; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; pointer-events: none; transform: translateX(-50%); }
+.fever-fx-wrong { transform: translate(-50%, -120%); }
+.fever-fx-ghost { padding: 9px 18px; border: 2px solid; font-family: var(--font-read); font-size: clamp(20px, calc(var(--vw) * 2.1), 30px); font-weight: 900; white-space: nowrap; }
+.fever-fx-label { font-size: clamp(16px, calc(var(--vw) * 1.6), 22px); font-weight: 900; letter-spacing: 0.06em; text-shadow: 2px 2px 0 #090912; animation: fever-fx-label 0.75s ease-out forwards; }
+.fever-fx-hit .fever-fx-ghost { border-color: #9dffb8; background: #1f5a3a; color: #eaffef; box-shadow: 0 0 26px #57ff9a; animation: fever-fx-burst 0.45s ease-out forwards; }
+.fever-fx-hit .fever-fx-label { color: #8dffae; }
+.fever-fx-wrong .fever-fx-label { color: #ff7a6e; }
+.fever-fx-miss .fever-fx-ghost { border-color: #ff655d; background: #3a1820; color: #ffb3aa; animation: fever-fx-crash 0.6s ease-in forwards; }
+.fever-fx-miss .fever-fx-label { color: #ff5a50; font-size: clamp(22px, calc(var(--vw) * 2.4), 34px); }
+@keyframes fever-fx-burst { 0% { opacity: 1; transform: scale(1); filter: brightness(1.6); } 100% { opacity: 0; transform: scale(1.45); filter: brightness(2.2); } }
+@keyframes fever-fx-crash { 0% { opacity: 1; transform: none; } 30% { transform: translateY(4px) rotate(-3deg); } 100% { opacity: 0; transform: translateY(28px) rotate(6deg) scale(0.9); filter: grayscale(1); } }
+@keyframes fever-fx-label { 0% { opacity: 0; transform: translateY(6px) scale(0.7); } 20% { opacity: 1; transform: translateY(0) scale(1.15); } 70% { opacity: 1; transform: translateY(-8px) scale(1); } 100% { opacity: 0; transform: translateY(-22px); } }
+
+.falling-word.word-wrong-a { animation: fever-word-wrong-a 0.42s ease-out; }
+.falling-word.word-wrong-b { animation: fever-word-wrong-b 0.42s ease-out; }
+@keyframes fever-word-wrong-a { 0%, 70% { border-color: #ff5a50; background: #6a1f28; box-shadow: 0 0 22px #ff4a40; } 0% { translate: 0; } 15% { translate: -9px 0; } 35% { translate: 8px 0; } 55% { translate: -6px 0; } 75% { translate: 3px 0; } 100% { translate: 0; } }
+@keyframes fever-word-wrong-b { 0%, 70% { border-color: #ff5a50; background: #6a1f28; box-shadow: 0 0 22px #ff4a40; } 0% { translate: 0; } 15% { translate: -9px 0; } 35% { translate: 8px 0; } 55% { translate: -6px 0; } 75% { translate: 3px 0; } 100% { translate: 0; } }
+
+.fever-form input.input-hit-a { animation: fever-input-hit-a 0.4s ease-out; }
+.fever-form input.input-hit-b { animation: fever-input-hit-b 0.4s ease-out; }
+.fever-form input.input-wrong-a { animation: fever-input-wrong-a 0.42s ease-out; }
+.fever-form input.input-wrong-b { animation: fever-input-wrong-b 0.42s ease-out; }
+.fever-form input.input-miss-a { animation: fever-input-miss-a 0.5s ease-out; }
+.fever-form input.input-miss-b { animation: fever-input-miss-b 0.5s ease-out; }
+@keyframes fever-input-hit-a { 0% { border-color: #8dffae; box-shadow: 0 0 0 3px #57ff9a, 0 0 22px #57ff9a; } }
+@keyframes fever-input-hit-b { 0% { border-color: #8dffae; box-shadow: 0 0 0 3px #57ff9a, 0 0 22px #57ff9a; } }
+@keyframes fever-input-wrong-a { 0%, 70% { border-color: #ff5a50; box-shadow: 0 0 0 3px #ff4a40; } 15% { translate: -8px 0; } 35% { translate: 7px 0; } 55% { translate: -5px 0; } 75% { translate: 2px 0; } 100% { translate: 0; } }
+@keyframes fever-input-wrong-b { 0%, 70% { border-color: #ff5a50; box-shadow: 0 0 0 3px #ff4a40; } 15% { translate: -8px 0; } 35% { translate: 7px 0; } 55% { translate: -5px 0; } 75% { translate: 2px 0; } 100% { translate: 0; } }
+@keyframes fever-input-miss-a { 0% { border-color: #ff5a50; box-shadow: 0 0 0 3px #ff4a4088; } }
+@keyframes fever-input-miss-b { 0% { border-color: #ff5a50; box-shadow: 0 0 0 3px #ff4a4088; } }
+
+.fever-lane.lane-hit-a { animation: fever-lane-hit-a 0.4s ease-out; }
+.fever-lane.lane-hit-b { animation: fever-lane-hit-b 0.4s ease-out; }
+.fever-lane.lane-wrong-a { animation: fever-lane-wrong-a 0.4s ease-out; }
+.fever-lane.lane-wrong-b { animation: fever-lane-wrong-b 0.4s ease-out; }
+.fever-lane.lane-miss-a { animation: fever-lane-miss-a 0.5s ease-out; }
+.fever-lane.lane-miss-b { animation: fever-lane-miss-b 0.5s ease-out; }
+@keyframes fever-lane-hit-a { 0% { border-color: #8dffae; box-shadow: inset 0 0 46px #57ff9a55, 0 0 0 2px #57ff9a; } }
+@keyframes fever-lane-hit-b { 0% { border-color: #8dffae; box-shadow: inset 0 0 46px #57ff9a55, 0 0 0 2px #57ff9a; } }
+@keyframes fever-lane-wrong-a { 0% { box-shadow: inset 0 0 36px #ff4a4044, 0 0 0 2px #ff5a50; } }
+@keyframes fever-lane-wrong-b { 0% { box-shadow: inset 0 0 36px #ff4a4044, 0 0 0 2px #ff5a50; } }
+@keyframes fever-lane-miss-a { 0% { border-color: #ff5a50; box-shadow: inset 0 -60px 60px -20px #ff4a4088, 0 0 0 2px #ff5a50; } 12% { translate: -7px 3px; } 28% { translate: 6px -2px; } 44% { translate: -4px 2px; } 60% { translate: 2px 0; } 100% { translate: 0; } }
+@keyframes fever-lane-miss-b { 0% { border-color: #ff5a50; box-shadow: inset 0 -60px 60px -20px #ff4a4088, 0 0 0 2px #ff5a50; } 12% { translate: -7px 3px; } 28% { translate: 6px -2px; } 44% { translate: -4px 2px; } 60% { translate: 2px 0; } 100% { translate: 0; } }
+
+.fever-feedback.is-wrong, .fever-feedback.is-miss { animation: fever-feedback-pop 0.3s ease-out; }
+@keyframes fever-feedback-pop { 0% { transform: scale(1.25); filter: brightness(1.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-word.word-wrong-a, .falling-word.word-wrong-b, .fever-form input[class*="input-"], .fever-lane[class*="lane-"] { translate: none; animation-duration: 0.01ms; }
+}

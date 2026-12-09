@@ -280,6 +280,8 @@ function feverWordsOf(session: Session): string[] {
 }
 /* [수정 김홍경 11/17] 어절마다 떨어지는 가로 위치를 바꿔 산성비 느낌을 냄 (레인 폭 기준 20~80%) */
 const feverLaneX = (index: number) => 20 + (index * 37) % 61;
+/* [추가 김홍경 12/09] 피버 피드백 효과 하나 (kind: 정답 hit / 오답 wrong / 선 넘음 miss) */
+type FeverFx = { id: number; kind: "hit" | "wrong" | "miss"; index: number; text: string; x: number; y: number; combo: number };
 
 function getDeadline(session: Session) {
   return session.mode === "fever" ? feverWordsOf(session)[session.feverIndex] ?? "" : "";
@@ -326,6 +328,10 @@ function GameScreen() {
   const [session, setSession] = useState<Session | null>(null);
   const [typedTarget, setTypedTarget] = useState("");
   const [composing, setComposing] = useState(false);
+  /* [추가 김홍경 12/09] 피버 즉시 피드백: 정답(hit)·오답(wrong)·선 넘음(miss) 때 문구 자리에 효과를 띄움. id가 바뀔 때마다 애니메이션이 다시 재생됨 */
+  const [feverFx, setFeverFx] = useState<FeverFx | null>(null);
+  const feverFxId = useRef(0);
+  const showFeverFx = (kind: FeverFx["kind"], s: Session, y: number, combo = 0) => setFeverFx({ id: ++feverFxId.current, kind, index: s.feverIndex, text: getDeadline(s), x: feverLaneX(s.feverIndex), y, combo });
   const [calmMessage, setCalmMessage] = useState(""); /* [수정 김홍경 11/18] main 합치기용: 진정 레이스는 빼고 원래 '호흡 바늘' 분노 조절로 되돌림 */
   const [soundOn, setSoundOn] = useState(true);
   const [blanketInput, setBlanketInput] = useState("");
@@ -487,6 +493,7 @@ function GameScreen() {
 
   const beginFever = (next: Session) => {
     setSession({ ...next, mode: "fever", feverDone: true, feverIndex: 0, feverY: -14, feverHits: 0, combo: 0, input: "", feedback: "", waiting: true });
+    setFeverFx(null); /* [추가 김홍경 12/09] 이전 피버 효과 지움 */
     setTypedTarget("");
     playTone(840, 0.2);
   };
@@ -564,6 +571,7 @@ function GameScreen() {
     const index = s.feverIndex + 1;
     const updated = { ...s, feverIndex: index, feverY: INTERNAL.feverStartY, combo: 0, input: "", feedback: Text.ui.feverMiss };
     setTypedTarget("");
+    showFeverFx("miss", s, T.advanced.feverLine); /* [추가 김홍경 12/09] 선에 닿은 자리에서 MISS 효과 */
     playToneRef.current(150, 0.12);
     if (index >= feverWordsOf(s).length) finishFever(updated); /* [수정 김홍경 11/17] 어절 개수 기준 */
     else setSession(updated);
@@ -647,12 +655,14 @@ function GameScreen() {
         const combo = s.combo + 1;
         const next = { ...s, feverIndex: newIndex, feverY: INTERNAL.feverStartY, feverHits: hits, combo, input: "", feedback: "" };
         setTypedTarget("");
+        showFeverFx("hit", s, s.feverY, combo); /* [추가 김홍경 12/09] 맞힌 문구가 그 자리에서 터지는 효과 */
         playTone(500 + combo * 110, 0.08);
         if (newIndex >= feverWordsOf(s).length) finishFever(next);
         else setSession(next);
       } else {
         /* [수정 김홍경 11/17] 틀리면 입력창을 비워 바로 다시 칠 수 있게 함 */
         setTypedTarget("");
+        showFeverFx("wrong", s, s.feverY); /* [추가 김홍경 12/09] 떨어지는 문구·입력창이 빨갛게 흔들림 */
         setSession({ ...s, input: "", feedback: Text.ui.typos });
         playTone(180, 0.08);
       }
@@ -866,16 +876,22 @@ function GameScreen() {
           {session.mode === "fever" && <div className="fever-overlay">
             <div className="fever-top"><span>✦ {Text.ui.fever}</span><b>{Text.ui.combo} ×{session.combo}</b><i>{Text.ui.successCount.replace("{count}", String(session.feverHits)).replace("{total}", String(feverWordsOf(session).length))}</i></div>
             <p className="fever-subtitle">「{Text.ui.feverSub}」</p>
-            <div className="fever-lane">{!session.waiting && <div key={session.feverIndex} className="falling-sentence falling-word" style={{ top: `${session.feverY}%`, left: `${feverLaneX(session.feverIndex)}%`, transform: `translateX(-50%) scale(${feverDifficulty})` }}>{getDeadline(session)}</div>}{/* [수정 김홍경 11/17] 어절 하나씩, 위치를 바꿔 가며 떨어짐 */}{/* [수정 김홍경 11/03] 시작 전에는 떨어질 문장을 숨김 */}
+            {/* [추가 김홍경 12/09] 피버 즉시 피드백: 레인 테두리 반짝임·흔들림, 문구 자리 효과(터짐/흔들림/MISS) */}
+            <div className={`fever-lane${feverFx ? ` lane-${feverFx.kind}-${feverFx.id % 2 ? "a" : "b"}` : ""}`}>
+              {feverFx && <div key={feverFx.id} className={`fever-fx fever-fx-${feverFx.kind}`} style={{ left: `${feverFx.x}%`, top: `${feverFx.y}%` }}>
+                {feverFx.kind !== "wrong" && <span className="fever-fx-ghost">{feverFx.text}</span>}
+                <b className="fever-fx-label">{feverFx.kind === "hit" ? (feverFx.combo >= 2 ? Text.ui.feverHitComboFx.replace("{combo}", String(feverFx.combo)) : Text.ui.feverHitFx) : feverFx.kind === "wrong" ? Text.ui.feverWrongFx : Text.ui.feverMissFx}</b>
+              </div>}
+              {!session.waiting && <div key={session.feverIndex} className={`falling-sentence falling-word${feverFx?.kind === "wrong" && feverFx.index === session.feverIndex ? ` word-wrong-${feverFx.id % 2 ? "a" : "b"}` : ""}`} style={{ top: `${session.feverY}%`, left: `${feverLaneX(session.feverIndex)}%`, transform: `translateX(-50%) scale(${feverDifficulty})` }}>{getDeadline(session)}</div>}{/* [수정 김홍경 11/17] 어절 하나씩, 위치를 바꿔 가며 떨어짐 */}{/* [수정 김홍경 11/03] 시작 전에는 떨어질 문장을 숨김 */}
               <div className="dead-line" style={{ top: `${T.advanced.feverLine}%` }}><span>{Text.ui.deadLine}</span></div></div>
             {/* [수정 김홍경 11/03] 피버(산성비)도 시작 버튼을 누르면 문장이 떨어지기 시작 */}
             <div className="fever-bottom"><p>{session.waiting ? Text.ui.feverReadyHint : Text.ui.feverHint}</p>{session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <form className="fever-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
               <TypingPreview target={getDeadline(session)} value={typedTarget} composing={composing} />
               {/* [수정 김홍경 11/17] 어절을 치고 Space를 눌러도 바로 제출 (Enter도 그대로 됨)
                   [수정 김홍경 12/09] 문구가 2~3어절이라 중간 띄어쓰기에서 제출되면 안 됨 → 문구를 끝까지 똑같이 쳤을 때만 Space로 제출 */}
-              <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; if (/\s$/.test(value) && value.trim() === getDeadline(session)) { submitAnswer(value.trim()); return; } setTypedTarget(value.trimStart()); setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
+              <input className={feverFx ? `input-${feverFx.kind}-${feverFx.id % 2 ? "a" : "b"}` : ""} autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; if (/\s$/.test(value) && value.trim() === getDeadline(session)) { submitAnswer(value.trim()); return; } setTypedTarget(value.trimStart()); setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
               <button className="submit-button" disabled={composing}>{Text.ui.submit}</button>
-            </form>}<span className="fever-feedback">{session.feedback}</span></div>
+            </form>}<span className={`fever-feedback${feverFx ? ` is-${feverFx.kind}` : ""}`}>{session.feedback}</span></div>
           </div>}
           <div className="play-corner"><span>{Text.ui.curseCount.replace("{count}", String(session.curses))}</span><span>{Text.ui.escapeHint}</span></div>
           <div className="crt-vignette" />
