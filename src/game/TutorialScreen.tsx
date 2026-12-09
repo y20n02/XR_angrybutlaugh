@@ -25,8 +25,9 @@ type Phase = "info" | "ready" | "active" | "result";
 const STEPS = ["welcome", "gauges", "typing", "penalty", "calm", "stare", "fever", "rules"] as const;
 type Step = (typeof STEPS)[number];
 const FEVER_START_Y = -14;
-/* [수정 김홍경 11/17] 튜토리얼 피버도 본 게임처럼 어절 하나씩 떨어짐 (끝 마침표는 뺌) */
-const FEVER_SENTENCES: string[] = Text.tutorial.feverSentences.flatMap((sentence: string) => sentence.split(/\s+/)).map((word: string) => word.replace(/[.,!?…~]+$/u, "")).filter(Boolean);
+/* [수정 김홍경 11/17] 튜토리얼 피버도 본 게임처럼 짧게 끊어서 떨어짐 (끝 마침표는 뺌)
+   [수정 김홍경 12/09] 한 어절씩 → ko.json feverSentences에 적은 2~3어절 문구 하나씩 */
+const FEVER_SENTENCES: string[] = Text.tutorial.feverSentences.map((phrase: string) => phrase.trim().replace(/[.,!?…~]+$/u, "")).filter(Boolean);
 const feverLaneX = (index: number) => 20 + (index * 37) % 61;
 /* [수정 김홍경 11/17] 진정 레이스도 시작 버튼부터 (calm: active → ready) */
 const firstPhase = (step: Step): Phase => step === "typing" || step === "calm" || step === "stare" || step === "fever" ? "ready" : "info";
@@ -153,7 +154,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
   };
   const answerForm = (target: string, className: string) => <form className={className} onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <TypingPreview target={target} value={typed} composing={composing} />
-    <input autoFocus aria-label={Text.ui.placeholder} value={typed} onChange={(event) => { const value = event.target.value; /* [수정 김홍경 11/17] 피버에서는 Space로도 제출 */ if (step === "fever" && /\s$/.test(value) && value.trim()) { submit(value.trim()); return; } setTyped(step === "fever" ? value.trimStart() : value); setFeedback(""); if (step === "calm" && value === CALM_TARGET) winRace(); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
+    <input autoFocus aria-label={Text.ui.placeholder} value={typed} onChange={(event) => { const value = event.target.value; /* [수정 김홍경 11/17] 피버에서는 Space로도 제출 / [수정 김홍경 12/09] 2~3어절 문구라 끝까지 똑같이 쳤을 때만 */ if (step === "fever" && /\s$/.test(value) && value.trim() === feverTarget) { submit(value.trim()); return; } setTyped(step === "fever" ? value.trimStart() : value); setFeedback(""); if (step === "calm" && value === CALM_TARGET) winRace(); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
     <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit}</button>
   </form>;
 

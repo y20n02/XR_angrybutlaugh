@@ -370,8 +370,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
   width: 100%;
   min-width: 0;
   height: 100%;
-  /* [수정 김홍경 11/03] 입력창이 커진 만큼 글자·여백도 키움 */
-  padding: 24px 118px 9px 14px;
+  /* [수정 김홍경 11/03] 입력창이 커진 만큼 글자·여백도 키움
+     [수정 김홍경 12/09] 입력창 안 목표 문장 미리보기를 없애서 위 여백 24px → 9px (입력 글자가 가운데로) */
+  padding: 9px 118px 9px 14px;
   border: 1px solid #c5a95d;
   border-radius: 0;
   outline: 0;
@@ -498,7 +499,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
   .scene-meta { top: 12px; }
   .hud-bars { top: 34px; right: 18px; left: 18px; }
   .typing-form, .fever-form, .blanket-form { height: 54px; }
-  .typing-form input, .fever-form input, .blanket-form input { padding-top: 15px; }
+  .typing-form input, .fever-form input, .blanket-form input { padding-top: 9px; } /* [수정 김홍경 12/09] 미리보기 자리 여백 제거 */
   .typing-form .submit-button, .fever-form .submit-button, .blanket-form .submit-button { min-height: 42px; }
   .menu-scene { padding-right: 7%; padding-left: 7%; }
 }
@@ -553,7 +554,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
   .timer-block { flex-basis: 40px; }
   .timer-block b { font-size: 21px; }
   .typing-form, .fever-form, .blanket-form { height: 48px; }
-  .typing-form input, .fever-form input, .blanket-form input { padding: 14px 70px 5px 6px; font-size: 14px; }
+  .typing-form input, .fever-form input, .blanket-form input { padding: 5px 70px 5px 6px; font-size: 14px; } /* [수정 김홍경 12/09] 미리보기 자리 여백 제거 */
   .typing-preview { top: 5px; right: 70px; left: 6px; font-size: 12px; }
   .typing-form .submit-button, .fever-form .submit-button, .blanket-form .submit-button { top: 4px; right: 4px; width: 62px; min-height: 38px; font-size: 11px; }
   .typing-footer { font-size: 11px; }

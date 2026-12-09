@@ -70,6 +70,8 @@ const T = DebugPanel.define({
        중(숙련) 기준 어절 1개 낙하 약 3.5초, 하는 ×0.78, 상은 ×1.2 속도 */
     feverSpeed: { value: 26, min: 5, max: 60, step: 1, label: "피버 어절 낙하 속도 (높을수록 어려움)" },
     feverExtraSeconds: { value: 0, min: 0, max: 10, step: 0.5, label: "피버 어절 1개 낙하 시간 추가 (초)" },
+    /* [추가 김홍경 12/09] 피버 문구가 2~3어절로 길어져서, 3글자를 넘는 글자 하나마다 낙하 시간을 이만큼 더 줌 */
+    feverCharSeconds: { value: 0.3, min: 0, max: 1, step: 0.05, label: "피버 문구 글자당 추가 낙하 시간 (초)" },
   },
   ui: {
     _label: "조작부 위치와 크기",
@@ -89,6 +91,9 @@ const T = DebugPanel.define({
     introCharsPerSecond: { value: 24, min: 8, max: 60, step: 1, label: "인트로 글자 출력 속도 (초당)" },
     introHoldSeconds: { value: 1.4, min: 0.4, max: 5, step: 0.1, label: "인트로 문장 유지 시간 (초)" },
     introFinaleSeconds: { value: 2.2, min: 0.5, max: 6, step: 0.1, label: "인트로 마지막 문장 유지 시간 (초)" },
+    /* [추가 김홍경 12/09] 인트로 '다시 그 순간으로' 장면: 반박이 입력창에 쳐지는 속도, 다 친 뒤 남는 상대 멘탈 */
+    introAnswerCharsPerSecond: { value: 9, min: 3, max: 30, step: 1, label: "인트로 반박 자동 타이핑 속도 (초당 글자)" },
+    introMentalAfter: { value: 55, min: 0, max: 100, step: 1, label: "인트로 반박 후 상대 멘탈 (%)" },
     typos: { value: 3, min: 0, max: 8, step: 1, label: "튜토리얼 허용 오타 수" },
     startAnger: { value: 30, min: 0, max: 60, step: 1, label: "튜토리얼 시작 분노" },
     calmRaceCpm: { value: 45, min: 15, max: 200, step: 5, label: "튜토리얼 진정 레이스 상대 속도 (분당 글자)" }, /* [수정 김홍경 11/17] */
@@ -99,6 +104,7 @@ const T = DebugPanel.define({
   audio: {
     _label: "효과음",
     volume: { value: 0.22, min: 0, max: 0.6, step: 0.01, label: "효과음 음량" },
+    voiceVolume: { value: 0.9, min: 0, max: 1, step: 0.05, label: "인트로 음성(TTS) 음량, 0이면 끔" }, /* [추가 김홍경 12/09] */
   },
   advanced: {
     _label: "세부 밸런스",
@@ -267,10 +273,11 @@ function titleCaseRank(session: Session) {
   return Text.ui.rankC;
 }
 
-/* [수정 김홍경 11/17] 피버타임은 문장 통째가 아니라 어절(띄어쓰기 단위) 하나씩 떨어짐
-   - ko.json의 fever 문장들을 띄어쓰기로 쪼개고, 끝의 마침표·쉼표 등은 빼서 입력하기 쉽게 함 */
-function splitFeverWords(sentences: string[]) {
-  return sentences.flatMap((sentence) => sentence.split(/\s+/)).map((word) => word.replace(/[.,!?…~]+$/u, "")).filter(Boolean);
+/* [수정 김홍경 11/17] 피버타임은 문장 통째가 아니라 짧게 끊어서 떨어짐
+   [수정 김홍경 12/09] 한 어절씩은 너무 끊겨서, ko.json의 fever에 적은 2~3어절 문구를 항목 하나씩 그대로 떨어뜨림
+   - 끝의 마침표·쉼표 등은 빼서 입력하기 쉽게 함 */
+function splitFeverWords(phrases: string[]) {
+  return phrases.map((phrase) => phrase.trim().replace(/[.,!?…~]+$/u, "")).filter(Boolean);
 }
 function feverWordsOf(session: Session): string[] {
   return splitFeverWords((Text.scenarios as any)[session.scenario].levels[session.level].fever);
@@ -387,7 +394,9 @@ function GameScreen() {
           const multiplier = current.level === 0 ? T.advanced.feverEasyScale : current.level === 1 ? 1 : T.advanced.feverHardScale;
           /* [수정 김홍경 11/03] 원래 낙하 시간 + feverExtraSeconds(3초)가 되도록 속도를 다시 계산 */
           const distance = T.advanced.feverLine - INTERNAL.feverStartY;
-          const fallSeconds = distance / (T.minigame.feverSpeed * multiplier) + T.minigame.feverExtraSeconds;
+          /* [수정 김홍경 12/09] 2~3어절 문구는 길이만큼 떨어지는 시간을 더 줌 (3글자 넘는 글자마다 feverCharSeconds초) */
+          const phraseChars = Array.from(getDeadline(current).replace(/\s/g, "")).length;
+          const fallSeconds = distance / (T.minigame.feverSpeed * multiplier) + T.minigame.feverExtraSeconds + Math.max(0, phraseChars - 3) * T.minigame.feverCharSeconds;
           setSession((old) => old?.mode === "fever" ? { ...old, feverY: old.feverY + distance / fallSeconds * dt } : old);
         } else accumulatedDt = 0;
       } else if (dt && screenRef.current === "ending" && endingRef.current === "blanket") {
@@ -760,7 +769,7 @@ function GameScreen() {
           <button className="sound-toggle" data-ui onClick={() => setSoundOn((value) => !value)}>{soundOn ? "♪" : "×"} <span>{soundOn ? Text.ui.soundOn : Text.ui.soundOff}</span></button>
         </header>
 
-        {screen === "intro" && <IntroScreen T={T} frameRef={introFrameRef} Portrait={Portrait} onTone={playTone} onDone={() => setScreen("title")} />}
+        {screen === "intro" && <IntroScreen T={T} frameRef={introFrameRef} Portrait={Portrait} onTone={playTone} soundOn={soundOn} onDone={() => setScreen("title")} />}{/* [수정 김홍경 12/09] soundOn: 효과음 끄면 인트로 TTS도 끔 */}
         {screen === "tutorial" && <TutorialScreen T={T} frameRef={introFrameRef} kit={{ Portrait, Meter, TypingPreview, countErrors, renderHowText }} onTone={playTone} onFinish={finishTutorial} />}
 
         {screen === "briefing" && <BriefingScreen scenarioId={selectedScenario} level={briefingLevel} Portrait={Portrait} onTone={playTone} onStart={() => startScenario(selectedScenario, briefingLevel)} onBack={() => setScreen("map")} />}
@@ -877,8 +886,9 @@ function GameScreen() {
             {/* [수정 김홍경 11/03] 피버(산성비)도 시작 버튼을 누르면 문장이 떨어지기 시작 */}
             <div className="fever-bottom"><p>{session.waiting ? Text.ui.feverReadyHint : Text.ui.feverHint}</p>{session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <form className="fever-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
               <TypingPreview target={getDeadline(session)} value={typedTarget} composing={composing} />
-              {/* [수정 김홍경 11/17] 어절을 치고 Space를 눌러도 바로 제출 (Enter도 그대로 됨) */}
-              <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; if (/\s$/.test(value) && value.trim()) { submitAnswer(value.trim()); return; } setTypedTarget(value.trimStart()); setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
+              {/* [수정 김홍경 11/17] 어절을 치고 Space를 눌러도 바로 제출 (Enter도 그대로 됨)
+                  [수정 김홍경 12/09] 문구가 2~3어절이라 중간 띄어쓰기에서 제출되면 안 됨 → 문구를 끝까지 똑같이 쳤을 때만 Space로 제출 */}
+              <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; if (/\s$/.test(value) && value.trim() === getDeadline(session)) { submitAnswer(value.trim()); return; } setTypedTarget(value.trimStart()); setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
               <button className="submit-button" disabled={composing}>{Text.ui.submit}</button>
             </form>}<span className="fever-feedback">{session.feedback}</span></div>
           </div>}
@@ -933,7 +943,11 @@ function Meter({ label, value, max, type }: { label: string; value: number; max:
   return <div className={`meter meter-${type}`}><div><span>{label}</span><b>{Math.round(value)}<small>/ {Math.round(max)}</small></b></div><i><em style={{ width: `${percent}%` }} /></i></div>;
 }
 
+/* [수정 김홍경 12/09] 입력창 안에 목표 문장을 한 번 더 겹쳐 보여 주던 미리보기를 끔 (위쪽 목표 문장과 겹쳐 보여서).
+   대결·진정 레이스·피버·튜토리얼이 모두 이 컴포넌트를 써서 한 번에 사라짐. 되살리려면 SHOW_TYPING_PREVIEW를 true로 */
+const SHOW_TYPING_PREVIEW = false;
 function TypingPreview({ target, value, composing }: { target: string; value: string; composing: boolean }) {
+  if (!SHOW_TYPING_PREVIEW) return null;
   const entered = Array.from(value);
   const expected = Array.from(target);
   return <div className="typing-preview" aria-hidden="true">{expected.map((char, index) => <span className={composing && index < entered.length ? "composing" : entered[index] === undefined ? "pending" : entered[index] === char ? "match" : "mismatch"} key={`${index}-${char}`}>{char}</span>)}</div>;
