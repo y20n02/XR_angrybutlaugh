@@ -646,3 +646,64 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
 @media (prefers-reduced-motion: reduce) {
   .falling-word.word-wrong-a, .falling-word.word-wrong-b, .fever-form input[class*="input-"], .fever-lane[class*="lane-"] { translate: none; animation-duration: 0.01ms; }
 }
+
+/* [추가 김홍경 12/10] 남은 시간 바 — 숫자 대신 입력창 아래 도화선 바.
+   🔥가 왼쪽→오른쪽으로 타들어 가고, 시간이 절반쯤 지나면 오른쪽 끝에 💣가 나타나 점점 커짐. 5초 이하면 빨갛게 흔들림, 0초면 💥 */
+.dialog-panel .input-row::after { content: none; } /* 예전 숫자 타이머와 균형 맞추던 빈칸 제거 */
+.time-bar { display: flex; align-items: center; gap: 10px; align-self: center; width: min(var(--input-w, 760px), 100%); margin-top: 7px; }
+.time-sec { flex: 0 0 auto; min-width: 36px; color: #f3d683; font-size: 15px; line-height: 1; text-align: right; text-shadow: 1px 1px 0 #090912; }
+.time-sec i { margin-left: 1px; font-size: 11px; font-style: normal; }
+.time-track { position: relative; flex: 1; height: 12px; border: 2px solid #090912; background: repeating-linear-gradient(90deg, #6b5a3a 0 6px, #57482e 6px 12px); box-shadow: 0 0 0 1px #c9a86a66; }
+.time-fill { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, #ffd45a, #ff9a3c 60%, #ff4a3a); transition: width 120ms linear; }
+.time-spark { position: absolute; top: 50%; font-size: 18px; line-height: 1; transform: translate(-50%, -58%); filter: drop-shadow(0 0 6px #ffb347); transition: left 120ms linear; animation: time-spark 0.24s steps(2) infinite; }
+.time-bomb { flex: 0 0 auto; width: 30px; font-size: 26px; line-height: 1; text-align: center; opacity: var(--bomb, 0); transform: scale(calc(0.4 + var(--bomb, 0) * 0.8)); transition: opacity 0.2s, transform 0.2s; }
+.time-danger .time-sec { color: #ff5a50; animation: urgent-pulse 500ms steps(2) infinite; }
+.time-danger .time-track { box-shadow: 0 0 0 1px #ff5a50, 0 0 12px #ff3b3088; }
+.time-danger .time-fill { animation: time-fill-hot 0.5s steps(2) infinite; }
+.time-danger .time-bomb { filter: drop-shadow(0 0 8px #ff3b30); animation: time-bomb-shake 0.28s steps(2) infinite; }
+.time-boom .time-bomb { opacity: 1; transform: scale(1.5); }
+@keyframes time-spark { 50% { scale: 1.25; filter: drop-shadow(0 0 10px #ffe07a); } }
+@keyframes time-fill-hot { 50% { filter: brightness(1.35); } }
+@keyframes time-bomb-shake { 0% { rotate: -10deg; translate: 0 -1px; } 100% { rotate: 10deg; translate: 0 1px; } }
+
+/* [추가 김홍경 12/10] 일반 반박 즉시 피드백 — 상대 쪽에 도장이 쾅 찍힘 */
+.battle-fx { position: absolute; z-index: 12; top: 34%; left: 27%; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; transform: translate(-50%, -50%); }
+.battle-fx-stamp { padding: 8px 22px; border: 4px solid; font-size: clamp(28px, calc(var(--vw) * 3.4), 46px); font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; text-shadow: 3px 3px 0 #090912; box-shadow: 4px 4px 0 #090912; animation: battle-stamp 1.2s cubic-bezier(0.2, 1.6, 0.4, 1) forwards; }
+.battle-fx-win .battle-fx-stamp { border-color: #ffd45a; background: #6a3d12ee; color: #fff3c4; }
+.battle-fx-perfect .battle-fx-stamp { border-color: #fff6d8; background: linear-gradient(90deg, #d2407f, #e7a21f 50%, #2fae66); color: #fff; }
+.battle-fx-typo .battle-fx-stamp { border-color: #ff5a50; background: #5a1820ee; color: #ffd0cc; }
+.battle-fx-timeout .battle-fx-stamp { border-color: #ff8a3c; background: #3a1a10ee; color: #ffb36b; }
+.battle-fx-damage { color: #ff6b6b; font-size: clamp(20px, calc(var(--vw) * 2.2), 30px); font-weight: 900; text-shadow: 2px 2px 0 #090912; animation: battle-damage 1.3s ease-out forwards; }
+.battle-fx-burst { position: absolute; z-index: -1; top: 50%; left: 50%; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(circle, #fff6c8dd 0 12%, #ffd45a77 30%, transparent 62%); transform: translate(-50%, -50%); animation: battle-burst 0.6s ease-out forwards; }
+@keyframes battle-stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-8deg); } 18% { opacity: 1; transform: scale(0.92) rotate(-4deg); } 28% { transform: scale(1.05) rotate(-4deg); } 78% { opacity: 1; transform: scale(1) rotate(-4deg); } 100% { opacity: 0; transform: translateY(-14px) rotate(-4deg); } }
+@keyframes battle-damage { 0% { opacity: 0; transform: translateY(10px) scale(0.8); } 20% { opacity: 1; transform: scale(1.2); } 70% { opacity: 1; transform: translateY(-10px); } 100% { opacity: 0; transform: translateY(-30px); } }
+@keyframes battle-burst { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } }
+
+/* 반박 성공 순간 상대가 맞은 듯 하얗게 번쩍이며 흔들림 (a/b는 연속 성공에도 다시 재생되게) */
+.stage-character.hit-a .portrait { animation: opponent-hit-a 0.5s ease-out; }
+.stage-character.hit-b .portrait { animation: opponent-hit-b 0.5s ease-out; }
+@keyframes opponent-hit-a { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
+@keyframes opponent-hit-b { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
+
+/* [추가 김홍경 12/10] 당황·언짢음(FLUSTERED) 표정 — 그림이 하나라 색·떨림 + 「!?」·💢·💦로 표현 */
+.has-art.face-flustered .portrait-art { filter: saturate(1.2) sepia(0.15) hue-rotate(-12deg) brightness(1.04); animation: flustered-tremble 0.12s steps(2) 10; }
+.face-flustered .brow { top: 41%; height: 4%; }
+.face-flustered .brow.left { transform: rotate(13deg); }
+.face-flustered .brow.right { transform: rotate(-13deg); }
+.face-flustered .mouth { top: 69%; left: 44%; width: 13%; height: 7%; border: 2px solid #783e43; border-radius: 50%; background: #57303a; }
+.mood-flustered .player-back { animation: player-step 360ms steps(4) 1; }
+.face-fx { position: absolute; z-index: 7; inset: 0; pointer-events: none; }
+.face-fx i { position: absolute; font-style: normal; line-height: 1; text-shadow: 2px 2px 0 #090912; }
+.fx-shock { top: 4%; left: 22%; color: #fff3c4; font-size: clamp(26px, calc(var(--vw) * 3), 42px); font-weight: 900; -webkit-text-stroke: 1px #090912; animation: fx-pop 0.35s cubic-bezier(0.2, 1.8, 0.4, 1) both, fx-bob 0.9s ease-in-out 0.35s infinite; }
+.fx-vein { top: 10%; right: 24%; font-size: clamp(24px, calc(var(--vw) * 2.6), 36px); animation: fx-pop 0.3s 0.1s cubic-bezier(0.2, 1.8, 0.4, 1) both, fx-throb 0.6s ease-in-out 0.4s infinite; }
+.fx-sweat { top: 20%; right: 16%; font-size: clamp(20px, calc(var(--vw) * 2.2), 30px); animation: fx-drip 1.4s ease-in 0.2s infinite both; }
+.fx-sweat-2 { top: 26%; right: auto; left: 18%; font-size: clamp(14px, calc(var(--vw) * 1.6), 22px); animation-delay: 0.8s; }
+@keyframes flustered-tremble { 50% { translate: 2px 0; } }
+@keyframes fx-pop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes fx-bob { 50% { translate: 0 -4px; } }
+@keyframes fx-throb { 50% { scale: 1.2; } }
+@keyframes fx-drip { 0% { opacity: 0; translate: 0 -6px; } 20% { opacity: 1; } 100% { opacity: 0; translate: 0 22px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .time-spark, .time-danger .time-sec, .time-danger .time-fill, .time-danger .time-bomb, .fx-shock, .fx-vein, .fx-sweat, .has-art.face-flustered .portrait-art, .stage-character.hit-a .portrait, .stage-character.hit-b .portrait { animation: none; }
+}

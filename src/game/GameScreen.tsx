@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react"; /* [추가 김홍경 12/10] TimeBar 스타일 변수용 */
 import Text from "../locales/ko.json";
 import Assets from "../assets.json";
 import "./game.css";
@@ -50,6 +51,9 @@ const T = DebugPanel.define({
     normalTime: { value: 20, min: 10, max: 35, step: 1, label: "숙련 문장 제한 시간 (초)" },
     expertTime: { value: 18, min: 10, max: 30, step: 1, label: "전문가 문장 제한 시간 (초)" },
     angerThreshold: { value: 70, min: 40, max: 90, step: 1, label: "분노 조절 이벤트 시작 수치" },
+    /* [추가 김홍경 12/10] 시간 바 폭탄: 시간이 이 비율만큼 지나면 폭탄이 나타나 점점 커지고, 남은 시간이 bombDangerSeconds 이하면 빨갛게 흔들림 */
+    bombShowRatio: { value: 0.5, min: 0, max: 0.9, step: 0.05, label: "폭탄이 나타나기 시작하는 시점 (지난 시간 비율)" },
+    bombDangerSeconds: { value: 5, min: 1, max: 10, step: 1, label: "폭탄 위험 표시 시작 (남은 초)" },
   },
   minigame: {
     _label: "미니게임",
@@ -176,7 +180,7 @@ type ScenarioId = (typeof SCENARIO_IDS)[number];
 type Screen = "intro" | "tutorial" | "briefing" | "title" | "select" | "map" | "howto" | "scenarios" | "difficulty" | "play" | "ending" | "collection";
 type Mode = "typing" | "reaction" | "calm" | "stare" | "fever";
 type Ending = "win" | "over" | "night" | "blanket" | "done";
-type Face = "NORMAL" | "SMILE" | "SMIRK" | "ANNOYED" | "SURPRISED" | "ANGRY" | "DEFEATED";
+type Face = "NORMAL" | "SMILE" | "SMIRK" | "ANNOYED" | "SURPRISED" | "ANGRY" | "DEFEATED" | "FLUSTERED"; /* [수정 김홍경 12/10] FLUSTERED(당황·언짢음) 추가: 반박 성공 직후 표정 */
 type Certificate = { date: string; rank: string };
 type SaveData = { unlocked: Record<ScenarioId, number>; certificates: Partial<Record<ScenarioId, Certificate>> };
 type Session = {
@@ -308,6 +312,26 @@ function Portrait({ kind, face, small = false, level = 0 }: { kind: string; face
         </div>
       </>}
       <span className="portrait-glint">✦</span>
+      {/* [추가 김홍경 12/10] 그림이 표정별로 따로 없어서, 당황·언짢음은 땀(💦)·핏대(💢)·「!?」를 얼굴 근처에 띄워 표현 */}
+      {face === "FLUSTERED" && <span className="face-fx" aria-hidden="true"><i className="fx-shock">!?</i><i className="fx-vein">💢</i><i className="fx-sweat">💦</i><i className="fx-sweat fx-sweat-2">💧</i></span>}
+    </div>
+  );
+}
+
+/* [추가 김홍경 12/10] 남은 시간 바: 숫자 대신 왼쪽→오른쪽으로 불꽃(도화선)이 타들어 감.
+   시간이 bombShowRatio만큼 지나면 오른쪽 끝에 폭탄이 나타나 점점 커지고, bombDangerSeconds 이하면 빨갛게 흔들림. 0초면 💥 */
+function TimeBar({ remaining, limit, waiting = false }: { remaining: number; limit: number; waiting?: boolean }) {
+  const passed = waiting || limit <= 0 ? 0 : Math.min(1, Math.max(0, 1 - remaining / limit));
+  const show = T.game.bombShowRatio >= 1 ? 0 : Math.min(1, Math.max(0, (passed - T.game.bombShowRatio) / (1 - T.game.bombShowRatio)));
+  const stage = remaining <= 0 ? "boom" : !waiting && remaining <= T.game.bombDangerSeconds ? "danger" : show > 0 ? "near" : "calm";
+  return (
+    <div className={`time-bar time-${stage}`} role="timer" aria-label={`${Text.ui.time} ${Math.ceil(remaining)}초`}>
+      <b className="time-sec">{Math.ceil(remaining)}<i>″</i></b>
+      <div className="time-track">
+        <div className="time-fill" style={{ width: `${passed * 100}%` }} />
+        {!waiting && <span className="time-spark" style={{ left: `${passed * 100}%` }}>🔥</span>}
+      </div>
+      <span className="time-bomb" style={{ "--bomb": show } as CSSProperties}>{stage === "boom" ? "💥" : "💣"}</span>
     </div>
   );
 }
@@ -335,6 +359,10 @@ function GameScreen() {
   /* [추가 김홍경 12/09] 피버 즉시 피드백: 정답(hit)·오답(wrong)·선 넘음(miss) 때 문구 자리에 효과를 띄움. id가 바뀔 때마다 애니메이션이 다시 재생됨 */
   const [feverFx, setFeverFx] = useState<FeverFx | null>(null);
   const feverFxId = useRef(0);
+  /* [추가 김홍경 12/10] 일반 반박 즉시 피드백: 반박 성공(win/perfect)·오타(typo)·시간 초과(timeout) 때 화면 가운데 도장 + 상대 흔들림 */
+  const [battleFx, setBattleFx] = useState<{ id: number; kind: "win" | "perfect" | "typo" | "timeout"; damage: number } | null>(null);
+  const battleFxId = useRef(0);
+  const showBattleFx = (kind: "win" | "perfect" | "typo" | "timeout", damage = 0) => setBattleFx({ id: ++battleFxId.current, kind, damage });
   const showFeverFx = (kind: FeverFx["kind"], s: Session, y: number, combo = 0) => setFeverFx({ id: ++feverFxId.current, kind, index: s.feverIndex, text: getDeadline(s), x: feverLaneX(s.feverIndex), y, combo });
   const [soundOn, setSoundOn] = useState(true);
   const [blanketInput, setBlanketInput] = useState("");
@@ -458,6 +486,7 @@ function GameScreen() {
 
   const startScenario = (id: ScenarioId, level: number) => {
     setSelectedScenario(id);
+    setBattleFx(null); /* [추가 김홍경 12/10] 지난 대결의 효과가 다시 재생되지 않게 */
     const now = performance.now();
     setSession({
       scenario: id, level, mode: "typing", roundIndex: 0, completed: 0, input: "", remaining: limitFor(level),
@@ -580,6 +609,7 @@ function GameScreen() {
     const targetLength = targetInput.length;
     const matchedInput = currentInput.filter((char, index) => char === targetInput[index]).length;
     const next = { ...s, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerTimeout), social: Math.max(0, s.social - T.advanced.socialTimeout), misses: [...s.misses, round.target], face: "SMIRK" as Face, typedChars: s.typedChars + currentInput.length, matchingChars: s.matchingChars + matchedInput, targetChars: s.targetChars + targetLength, typingMilliseconds: s.typingMilliseconds + (performance.now() - s.inputStarted) };
+    showBattleFx("timeout"); /* [추가 김홍경 12/10] 시간 초과 도장 */
     if (!clearResult(next)) startReaction(next, round.timeout, "ANNOYED", "round");
   }, []);
 
@@ -666,13 +696,15 @@ function GameScreen() {
       const matching = Math.max(0, Array.from(round.target).length - errors);
       const measured: Session = { ...s, typedChars: s.typedChars + Array.from(typed).length, matchingChars: s.matchingChars + matching, targetChars: s.targetChars + Array.from(round.target).length, typingMilliseconds: s.typingMilliseconds + elapsed };
       if (errors <= allowedErrors(s.level)) {
-        const next = { ...measured, mental: Math.max(0, s.mental - T.advanced.mentalHit), anger: Math.max(0, s.anger - T.advanced.angerSuccess), social: Math.min(T.advanced.socialMax, s.social + T.advanced.socialSuccess), face: "SURPRISED" as Face, calmConsumed: s.anger - T.advanced.angerSuccess < T.game.angerThreshold ? false : s.calmConsumed };
+        const next = { ...measured, mental: Math.max(0, s.mental - T.advanced.mentalHit), anger: Math.max(0, s.anger - T.advanced.angerSuccess), social: Math.min(T.advanced.socialMax, s.social + T.advanced.socialSuccess), face: "FLUSTERED" as Face /* [수정 김홍경 12/10] SURPRISED → 당황·언짢음 */, calmConsumed: s.anger - T.advanced.angerSuccess < T.game.angerThreshold ? false : s.calmConsumed };
         setTypedTarget("");
+        showBattleFx(errors === 0 ? "perfect" : "win", Math.min(s.mental, T.advanced.mentalHit)); /* [추가 김홍경 12/10] 반박 성공 도장 + 멘탈 데미지 */
         playTone(740, 0.1);
         startReaction(next, round.win, next.face, "round");
       } else {
         const next = { ...measured, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerTypo), face: "SMIRK" as Face };
         setTypedTarget("");
+        showBattleFx("typo"); /* [추가 김홍경 12/10] 오타 도장 */
         if (!clearResult(next)) startReaction(next, round.typo, "SMIRK", "round");
         playTone(170, 0.11);
       }
@@ -837,10 +869,16 @@ function GameScreen() {
             <Meter label={Text.ui.mental} value={session.mental} max={T.advanced.mentalMax} type="mental" /></div>
           </div>
           <PlayerBack kind={character} gender={playerGender} />
-          <div className={`stage-character ${session.mode === "stare" ? "character-emphasis" : ""}`}>
+          <div className={`stage-character ${session.mode === "stare" ? "character-emphasis" : ""}${battleFx && (battleFx.kind === "win" || battleFx.kind === "perfect") ? ` hit-${battleFx.id % 2 ? "a" : "b"}` : ""}`}>{/* [수정 김홍경 12/10] 반박 성공 시 상대가 맞은 듯 흔들림 */}
             <Portrait key={`${character}-${session.level}`} kind={character} level={session.level} face={session.face} small={session.mode === "fever"} />
             {/* 상대 이름표는 위쪽 게이지 패널(plate-opponent)로 옮김 */}
           </div>
+          {/* [추가 김홍경 12/10] 일반 반박 즉시 피드백 도장 (성공: 금빛 + 멘탈 데미지 / 오타: 빨강 / 시간 초과: 💥) */}
+          {battleFx && <div key={battleFx.id} className={`battle-fx battle-fx-${battleFx.kind}`} aria-live="polite">
+            {(battleFx.kind === "win" || battleFx.kind === "perfect") && <span className="battle-fx-burst" aria-hidden="true" />}
+            <b className="battle-fx-stamp">{battleFx.kind === "perfect" ? Text.ui.battlePerfectFx : battleFx.kind === "win" ? Text.ui.battleWinFx : battleFx.kind === "typo" ? Text.ui.battleTypoFx : `💥 ${Text.ui.battleTimeoutFx}`}</b>
+            {battleFx.damage > 0 && <span className="battle-fx-damage">{Text.ui.battleDamageFx.replace("{value}", String(battleFx.damage))}</span>}
+          </div>}
           {session.mode === "typing" && <p key={session.roundIndex} className="battle-taunt"><span>“{currentRound.taunt}”</span></p>}
           {session.mode === "typing" && <div className="dialog-panel pixel-panel">
             <div className="dialog-name"><span>{session ? opponentName(session.scenario, session.level) : runningScenario.opponent}</span><i>{Text.ui.moodNames[session.face]}</i></div>
@@ -848,17 +886,17 @@ function GameScreen() {
             <div className="prompt-row"><span className="prompt-label">{Text.ui.target}</span><span className="prompt-sentence">{currentRound.target}</span></div>
             {/* [수정 김홍경 11/03] 시작 전에는 입력창 대신 시작 버튼을 보여 줌 (시간이 흐르지 않음) */}
             {session.waiting ? <div className="ready-row">
-              <div className="timer-block"><span>{Text.ui.time}</span><b>{Math.ceil(session.remaining)}<i>″</i></b></div>
               <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button>
               <span className="ready-hint">{Text.ui.readyHint.replace("{seconds}", String(Math.ceil(session.remaining)))}</span>
             </div> : <div className="input-row">
-              <div className="timer-block"><span>{Text.ui.time}</span><b className={session.remaining <= 5 ? "urgent" : ""}>{Math.ceil(session.remaining)}<i>″</i></b></div>
               <form className="typing-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
                 <TypingPreview target={currentRound.target} value={typedTarget} composing={composing} />
                 <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { setTypedTarget(event.target.value); setSession((old) => old ? { ...old, input: event.target.value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
                 <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit}</button>
               </form>
             </div>}
+            {/* [수정 김홍경 12/10] 남은 시간 숫자 → 입력창 아래 시간 바(🔥 도화선 → 💣 폭탄) */}
+            <TimeBar remaining={session.remaining} limit={limitFor(session.level)} waiting={session.waiting} />
             <div className="typing-footer"><span>{session.feedback || Text.ui.countdown}</span><span>{Text.ui.liveAccuracy.replace("{value}", String(liveAccuracy))} · {Text.ui.curseCount.replace("{count}", String(session.curses))}</span></div>
           </div>}
 
