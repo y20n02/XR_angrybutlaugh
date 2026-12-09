@@ -3,19 +3,36 @@ import type { ComponentType, MutableRefObject } from "react";
 import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
 import { MapCloseup } from "./MapScreen";
+import { speak, stopVoice, unlockVoice } from "./tts";
+import type { VoiceRole } from "./tts";
+/* [추가 김홍경 12/09] 인트로 대사 TTS 음성 on/off. 남자 목소리 준비 전까지 꺼 둠 (효과음은 그대로) */
+const VOICE_ENABLED = false;
 
 /* 게임을 켜면 타이틀 전에 한 번 나오는 오프닝 (90년대 PC 비주얼노벨 스타일).
    가운데 장면 창 + 장식 테두리 + 아래 대사창. 대사는 ko.json의 intro.beats에서 고칩니다.
-   - narration: 밤의 자취방, taunt: 그 상대의 맵 + 초상화, finale: 불 꺼진 방 */
+   - narration: 밤의 자취방, taunt: 그 상대의 맵 + 초상화, finale: 불 꺼진 방
+   - [추가 김홍경 12/09] rewind: 불 꺼진 방 + 되감기 효과 ("다시 그 순간으로")
+   - [추가 김홍경 12/09] answer: 상대 앞에서 반박(answer)이 입력창에 저절로 타이핑되고, 다 치면 상대 멘탈이 깎이며 놀란 표정
+   - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player */
 type IntroProps = {
   T: any;
   frameRef: MutableRefObject<((dt: number) => void) | null>;
   Portrait: ComponentType<{ kind: string; face: any; small?: boolean }>;
   onTone: (frequency: number, duration?: number) => void;
   onDone: () => void;
+  soundOn: boolean; /* [추가 김홍경 12/09] 효과음 끄면 TTS도 끔 */
 };
 
-const BEATS = Text.intro.beats as { kind: string; text: string; character?: string; face?: string }[];
+type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole };
+const BEATS = Text.intro.beats as Beat[];
+
+/* [추가 김홍경 12/09] 장면마다 누가 읽는지: 따로 안 적으면 상대 = 남자 목소리, 나·마지막 문장 = 주인공, 나머지 = 나레이션 */
+function voiceOf(beat: Beat): VoiceRole {
+  if (beat.voice) return beat.voice;
+  if (beat.kind === "answer" || beat.kind === "finale") return "player";
+  if (beat.character) return "male";
+  return "narration";
+}
 
 /* ---------- 자취방 장면 (288×132 도트) ---------- */
 const SW = 288;
@@ -200,45 +217,91 @@ function RoomScene({ lightsOn }: { lightsOn: boolean }) {
   return <canvas ref={ref} className="vn-room" width={SW} height={SH} aria-hidden />;
 }
 
-function IntroScreen({ T, frameRef, Portrait, onTone, onDone }: IntroProps) {
+function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroProps) {
+  /* [추가 김홍경 12/09] 시작 화면: 브라우저는 클릭·키 입력 전에는 소리를 막아서, 한 번 누르고 시작해야 TTS·효과음이 나옴 */
+  const [started, setStarted] = useState(false);
+  const startedRef = useRef(false);
   const [index, setIndex] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [speechDone, setSpeechDone] = useState(true);
   const beat = BEATS[index];
   const chars = Array.from(beat.text);
-  const typingSeconds = chars.length / T.tutorial.introCharsPerSecond;
+  /* [추가 김홍경 12/09] answer 장면: 대사창 안내(text)와 별개로 입력창에 반박(answer)이 천천히 타이핑됨 */
+  const answerChars = Array.from(beat.answer ?? "");
+  const answerShown = Math.min(answerChars.length, Math.floor(elapsed * T.tutorial.introAnswerCharsPerSecond));
+  const typingSeconds = Math.max(chars.length / T.tutorial.introCharsPerSecond, answerChars.length / T.tutorial.introAnswerCharsPerSecond);
   const holdSeconds = beat.kind === "finale" ? T.tutorial.introFinaleSeconds : T.tutorial.introHoldSeconds;
   const shownCount = Math.min(chars.length, Math.floor(elapsed * T.tutorial.introCharsPerSecond));
-  const done = shownCount >= chars.length;
-  const speaker = beat.character ? opponentName(beat.character, 0) : beat.kind === "finale" ? Text.intro.me : "";
+  const done = shownCount >= chars.length && answerShown >= answerChars.length;
+  const hit = beat.kind === "answer" && done; /* 반박을 다 치고 Enter → 상대가 놀람 */
+  const speaker = beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "";
+  /* 상대 멘탈 게이지: answer 장면은 100 → 깎임, 바로 다음 장면은 깎인 값 그대로 (beat.mental로 직접 정할 수도 있음) */
+  const mental = beat.kind === "answer" ? (hit ? T.tutorial.introMentalAfter : 100) : BEATS[index - 1]?.kind === "answer" ? T.tutorial.introMentalAfter : beat.mental;
 
+  const finish = () => { stopVoice(); onDone(); };
   const nextBeat = () => {
-    if (index + 1 >= BEATS.length) { onDone(); return; }
+    if (index + 1 >= BEATS.length) { finish(); return; }
     setIndex(index + 1);
     setElapsed(0);
   };
+  const start = () => {
+    startedRef.current = true;
+    setStarted(true);
+    setElapsed(0);
+    unlockVoice();
+    onTone(660, 0.06);
+  };
   /* 글자가 나오는 중이면 문장을 끝까지 보여 주고, 다 나왔으면 다음 장면으로 */
   const advance = () => {
+    if (!started) { start(); return; }
     onTone(440, 0.05);
     if (!done) setElapsed(typingSeconds);
     else nextBeat();
   };
 
   useEffect(() => {
-    frameRef.current = (dt) => setElapsed((old) => old + dt);
-    return () => { frameRef.current = null; };
+    frameRef.current = (dt) => { if (startedRef.current) setElapsed((old) => old + dt); };
+    return () => { frameRef.current = null; stopVoice(); };
   }, [frameRef]);
+  /* [추가 김홍경 12/09] 장면이 바뀌면 대사를 TTS로 읽음. 다 읽을 때까지는 자동으로 넘어가지 않음 (Enter·클릭으로는 바로 넘김) */
   useEffect(() => {
-    if (elapsed >= typingSeconds + holdSeconds) nextBeat();
+    if (!VOICE_ENABLED || !started || !soundOn) { setSpeechDone(true); stopVoice(); return; } /* [수정 김홍경 12/09] TTS 끔 스위치 */
+    setSpeechDone(false);
+    const cancel = speak(beat.answer ?? beat.text, voiceOf(beat), T.audio.voiceVolume, () => setSpeechDone(true));
+    return cancel;
+  }, [started, index, soundOn]);
+  /* [추가 김홍경 12/09] 반박이 한 글자씩 입력될 때 키보드 소리, 다 치면 전송 소리 */
+  useEffect(() => {
+    if (beat.kind === "answer" && started && answerShown > 0 && answerShown <= answerChars.length && !hit) onTone(880 + (answerShown % 3) * 140, 0.02);
+  }, [answerShown]);
+  useEffect(() => {
+    if (hit) onTone(740, 0.14);
+  }, [hit]);
+  useEffect(() => {
+    if (started && speechDone && elapsed >= typingSeconds + holdSeconds) nextBeat();
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.code === "Escape") { event.preventDefault(); onDone(); return; }
+      if (event.code === "Escape") { event.preventDefault(); finish(); return; }
       if (event.key === "Enter" || event.code === "NumpadEnter" || event.code === "Space") { event.preventDefault(); advance(); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
+
+  if (!started) {
+    return (
+      <section className="vn-screen vn-narration vn-gate" onClick={advance}>
+        <FrameArt />
+        <div className="vn-window"><div className="vn-scene"><RoomScene lightsOn={false} /></div></div>
+        <div className="vn-dialog vn-gate-dialog">
+          <p><span className="vn-gate-start">{Text.intro.start}</span><small>{Text.intro.startSub}</small></p>
+        </div>
+        <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
+      </section>
+    );
+  }
 
   return (
     <section className={`vn-screen vn-${beat.kind}`} onClick={advance}>
@@ -247,9 +310,17 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone }: IntroProps) {
       <div className="vn-window">
         <div className="vn-scene" key={beat.character ?? beat.kind}>
           {beat.character
-            ? <><MapCloseup mapId={beat.character} /><div className={`vn-portrait${done ? "" : " talking"}`}><Portrait kind={beat.character} face={beat.face} /></div></>
-            : <RoomScene lightsOn={beat.kind !== "finale"} />}
+            ? <><MapCloseup mapId={beat.character} /><div className={`vn-portrait${done ? "" : " talking"}${hit ? " hit" : ""}`}><Portrait kind={beat.character} face={hit ? "SURPRISED" : beat.face} /></div></>
+            : <RoomScene lightsOn={beat.kind !== "finale" && beat.kind !== "rewind"} />}
+          {beat.kind === "rewind" && <div className="vn-rewind-fx" aria-hidden><b>◀◀ REWIND</b></div>}
         </div>
+        {/* [추가 김홍경 12/09] 상대 멘탈 게이지: answer 장면에서 100 → introMentalAfter로 깎이고, 다음 장면(mental 값)에서도 유지 */}
+        {mental !== undefined && <div className="vn-mental"><span>{Text.ui.mental}</span><div><i style={{ width: `${mental}%` }} /></div><b>{mental}</b></div>}
+        {/* [추가 김홍경 12/09] 대결 화면처럼 목표 문장 + 입력창, 반박이 저절로 타이핑됨 */}
+        {beat.kind === "answer" && <div className="vn-typing">
+          <p className="vn-target"><i>{Text.ui.target}</i>{beat.answer}</p>
+          <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} ↵</b>}</div>
+        </div>}
       </div>
 
       <div className="vn-dialog">
@@ -260,7 +331,7 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone }: IntroProps) {
         </p>
       </div>
 
-      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); onDone(); }}>{Text.intro.skip}</button>
+      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
     </section>
   );
 }
