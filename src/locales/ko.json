@@ -159,6 +159,11 @@
     "soundOff": "효과음 꺼짐",
     "tip": "한국어 IME 조합 입력을 지원합니다 · Enter 전송 · Backspace 수정",
     "time": "남은 시간",
+    "battleWinFx": "반박 성공!",
+    "battlePerfectFx": "PERFECT 반박!",
+    "battleDamageFx": "상대 멘탈 -{value}",
+    "battleTypoFx": "오타!",
+    "battleTimeoutFx": "시간 초과!",
     "accuracy": "정확도",
     "liveAccuracy": "현재 정확도 {value}%",
     "anger": "ANGER · 분노",
@@ -287,7 +292,8 @@
       "ANNOYED": "짜증",
       "SURPRISED": "당황",
       "ANGRY": "분노",
-      "DEFEATED": "말문 막힘"
+      "DEFEATED": "말문 막힘",
+      "FLUSTERED": "당황·언짢음"
     }
   },
   "scenarios": {
