@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import type { ComponentType, MutableRefObject } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
-import { MapCloseup } from "./MapScreen";
 import { speak, stopVoice, unlockVoice } from "./tts";
 import type { VoiceRole } from "./tts";
+import { EnterKey, EscKey, KeyIcon, KeyText } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 /* [추가 김홍경 12/09] 인트로 대사 TTS 음성 on/off. 남자 목소리 준비 전까지 꺼 둠 (효과음은 그대로) */
 const VOICE_ENABLED = false;
 
@@ -13,7 +13,10 @@ const VOICE_ENABLED = false;
    - narration: 밤의 자취방, taunt: 그 상대의 맵 + 초상화, finale: 불 꺼진 방
    - [추가 김홍경 12/09] rewind: 불 꺼진 방 + 되감기 효과 ("다시 그 순간으로")
    - [추가 김홍경 12/09] answer: 상대 앞에서 반박(answer)이 입력창에 저절로 타이핑되고, 다 치면 상대 멘탈이 깎이며 놀란 표정
-   - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player */
+   - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player
+   - [수정 김홍경 12/12] 인트로 3장면 구성: ①자취방 독백 → ②되감기 + 한 장면 안에서 동기·팀원·손님이 차례로 왼쪽에서 페이드인 → 도발 → 반박 타이핑 → 페이드아웃 → ③후련한 마무리(ending)
+     name: 대사창 이름(예: "영식 · 회사 동기"), ending: 불 켜진 방 + 마지막 문장
+   - [수정 김홍경 12/12] 2장면은 세 명이 한 무대에 동시에 서 있고, 말하는 사람만 스포트라이트를 받아 밝고 크게, 나머지는 어둡게 (장면이 끊기지 않음) */
 type IntroProps = {
   T: any;
   frameRef: MutableRefObject<((dt: number) => void) | null>;
@@ -23,15 +26,47 @@ type IntroProps = {
   soundOn: boolean; /* [추가 김홍경 12/09] 효과음 끄면 TTS도 끔 */
 };
 
-type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole };
+type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole; name?: string }; /* [수정 김홍경 12/12] name 추가 */
 const BEATS = Text.intro.beats as Beat[];
+/* [추가 김홍경 12/12] 2장면 무대에 왼쪽부터 서는 순서 */
+const LINEUP = ["office", "team", "shop"];
 
 /* [추가 김홍경 12/09] 장면마다 누가 읽는지: 따로 안 적으면 상대 = 남자 목소리, 나·마지막 문장 = 주인공, 나머지 = 나레이션 */
 function voiceOf(beat: Beat): VoiceRole {
   if (beat.voice) return beat.voice;
-  if (beat.kind === "answer" || beat.kind === "finale") return "player";
+  if (beat.kind === "answer" || beat.kind === "finale" || beat.kind === "ending" || beat.name === Text.intro.me) return "player";
   if (beat.character) return "male";
   return "narration";
+}
+
+/* [추가 김홍경 12/12] 대사 강조 문법: **금색 강조**, [키] → 키 모양. 글자 수는 기호를 뺀 글자로 셈 */
+type Seg = { text: string; kind: "plain" | "em" | "key" };
+function parseMarks(text: string): Seg[] {
+  const segs: Seg[] = [];
+  const re = /\*\*(.+?)\*\*|\[(.+?)\]/g;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) segs.push({ text: text.slice(last, m.index), kind: "plain" });
+    segs.push(m[1] !== undefined ? { text: m[1], kind: "em" } : { text: m[2], kind: "key" });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) segs.push({ text: text.slice(last), kind: "plain" });
+  return segs;
+}
+/* 앞에서부터 shown 글자만 보이게 그림 (나머지는 자리만 차지) */
+function MarkedText({ segs, shown }: { segs: Seg[]; shown: number }) {
+  let left = shown;
+  return <>{segs.map((seg, i) => {
+    const chars = Array.from(seg.text);
+    const visible = chars.slice(0, Math.max(0, left)).join("");
+    const hidden = chars.slice(Math.max(0, left)).join("");
+    left -= chars.length;
+    /* [수정 12/12] [Enter] 같은 키 표시는 글자가 다 나왔을 때 키 아이콘으로 한 번에 보여 줌 (그 전엔 자리만 차지) */
+    if (seg.kind === "key") return <span key={i} className={visible.length === chars.length ? undefined : "vn-ghost"}><KeyIcon name={seg.text} /></span>;
+    const cls = seg.kind === "em" ? "vn-em" : undefined;
+    /* 강조 배경이 안 보이는 글자 자리까지 미리 칠해지지 않게, 보이는 부분과 숨은 부분을 따로 그림 */
+    return <Fragment key={i}>{visible && <span className={cls}>{visible}</span>}{hidden && <span className={`vn-ghost${cls ? ` ${cls}` : ""}`}>{hidden}</span>}</Fragment>;
+  })}</>;
 }
 
 /* ---------- 자취방 장면 (288×132 도트) ---------- */
@@ -225,16 +260,25 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   const [elapsed, setElapsed] = useState(0);
   const [speechDone, setSpeechDone] = useState(true);
   const beat = BEATS[index];
-  const chars = Array.from(beat.text);
+  const segs = parseMarks(beat.text); /* [수정 김홍경 12/12] **강조**·[키] 기호를 뺀 글자로 셈 */
+  const plainText = segs.map((seg) => seg.text).join("");
+  const chars = Array.from(plainText);
   /* [추가 김홍경 12/09] answer 장면: 대사창 안내(text)와 별개로 입력창에 반박(answer)이 천천히 타이핑됨 */
   const answerChars = Array.from(beat.answer ?? "");
   const answerShown = Math.min(answerChars.length, Math.floor(elapsed * T.tutorial.introAnswerCharsPerSecond));
   const typingSeconds = Math.max(chars.length / T.tutorial.introCharsPerSecond, answerChars.length / T.tutorial.introAnswerCharsPerSecond);
-  const holdSeconds = beat.kind === "finale" ? T.tutorial.introFinaleSeconds : T.tutorial.introHoldSeconds;
+  const holdSeconds = beat.kind === "finale" || beat.kind === "ending" ? T.tutorial.introFinaleSeconds : T.tutorial.introHoldSeconds;
   const shownCount = Math.min(chars.length, Math.floor(elapsed * T.tutorial.introCharsPerSecond));
   const done = shownCount >= chars.length && answerShown >= answerChars.length;
   const hit = beat.kind === "answer" && done; /* 반박을 다 치고 Enter → 상대가 놀람 */
-  const speaker = beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "";
+  /* [수정 김홍경 12/12] beat.name이 있으면 그 이름(영식·영호·영철 등)을 씀 */
+  const speaker = beat.name ?? (beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "");
+  /* [추가 김홍경 12/12] 무대 위 각 인물의 표정: 지금 말하는 사람은 이 장면 표정, 나머지는 자기 차례에 마지막으로 지었던 표정(아직 차례 전이면 NORMAL) */
+  const lineupFace = (kind: string) => {
+    if (kind === beat.character) return hit ? "FLUSTERED" : beat.face;
+    for (let i = index; i >= 0; i--) if (BEATS[i].character === kind) return BEATS[i].face;
+    return "NORMAL";
+  };
   /* 상대 멘탈 게이지: answer 장면은 100 → 깎임, 바로 다음 장면은 깎인 값 그대로 (beat.mental로 직접 정할 수도 있음) */
   const mental = beat.kind === "answer" ? (hit ? T.tutorial.introMentalAfter : 100) : BEATS[index - 1]?.kind === "answer" ? T.tutorial.introMentalAfter : beat.mental;
 
@@ -267,15 +311,21 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   useEffect(() => {
     if (!VOICE_ENABLED || !started || !soundOn) { setSpeechDone(true); stopVoice(); return; } /* [수정 김홍경 12/09] TTS 끔 스위치 */
     setSpeechDone(false);
-    const cancel = speak(beat.answer ?? beat.text, voiceOf(beat), T.audio.voiceVolume, () => setSpeechDone(true));
+    const cancel = speak(beat.answer ?? plainText, voiceOf(beat), T.audio.voiceVolume, () => setSpeechDone(true));
     return cancel;
   }, [started, index, soundOn]);
   /* [추가 김홍경 12/09] 반박이 한 글자씩 입력될 때 키보드 소리, 다 치면 전송 소리 */
   useEffect(() => {
     if (beat.kind === "answer" && started && answerShown > 0 && answerShown <= answerChars.length && !hit) onTone(880 + (answerShown % 3) * 140, 0.02);
   }, [answerShown]);
+  /* [수정 김홍경 12/12] 다 치면 전송 소리 + 상대가 벌벌 떠는 "덜덜덜" 소리 (낮은 음 두 개를 빠르게 번갈아), 마지막에 "헉" 하고 내려가는 음 */
   useEffect(() => {
-    if (hit) onTone(740, 0.14);
+    if (!hit) return;
+    onTone(740, 0.14);
+    /* [수정 김홍경 12/12] 소리를 느리게: 80ms 간격 9번 → 150ms 간격 7번, 음 길이도 늘림 */
+    const timers = Array.from({ length: 7 }, (_, i) => window.setTimeout(() => onTone(i % 2 ? 196 : 247, 0.09), 200 + i * 150));
+    timers.push(window.setTimeout(() => onTone(330, 0.28), 200 + 7 * 150 + 60));
+    return () => timers.forEach((id) => window.clearTimeout(id));
   }, [hit]);
   useEffect(() => {
     if (started && speechDone && elapsed >= typingSeconds + holdSeconds) nextBeat();
@@ -296,9 +346,9 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         <FrameArt />
         <div className="vn-window"><div className="vn-scene"><RoomScene lightsOn={false} /></div></div>
         <div className="vn-dialog vn-gate-dialog">
-          <p><span className="vn-gate-start">{Text.intro.start}</span><small>{Text.intro.startSub}</small></p>
+          <p><span className="vn-gate-start"><KeyText text={Text.intro.start} /></span></p>
         </div>
-        <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
+        <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}><EscKey /> {Text.intro.skip}</button>
       </section>
     );
   }
@@ -308,9 +358,18 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
       <FrameArt />
 
       <div className="vn-window">
-        <div className="vn-scene" key={beat.character ?? beat.kind}>
+        {/* [수정 김홍경 12/12] 인물 장면은 key "lineup" 하나라 장면이 끊기지 않음. 세 명이 동시에 서 있고 말하는 사람만 스포트라이트 */}
+        <div className="vn-scene" key={beat.character ? "lineup" : beat.kind}>
           {beat.character
-            ? <><MapCloseup mapId={beat.character} /><div className={`vn-portrait${done ? "" : " talking"}${hit ? " hit" : ""}`}><Portrait kind={beat.character} face={hit ? "SURPRISED" : beat.face} /></div></>
+            ? <div className="vn-lineup" style={{ "--spot": LINEUP.indexOf(beat.character) } as CSSProperties}>
+                <div className="vn-spot" aria-hidden />
+                {LINEUP.map((kind, slot) => {
+                  const active = kind === beat.character;
+                  return <div key={kind} className={`vn-slot${active ? " active" : ""}`} style={{ "--slot": slot } as CSSProperties}>
+                    <div className={`vn-portrait${active && !done ? " talking" : ""}${active && hit ? " hit tremble" : ""}`}>{/* [수정 김홍경 12/12] 반박을 다 치면 벌벌 떪 */}<Portrait kind={kind} face={lineupFace(kind)} /></div>
+                  </div>;
+                })}
+              </div>
             : <RoomScene lightsOn={beat.kind !== "finale" && beat.kind !== "rewind"} />}
           {beat.kind === "rewind" && <div className="vn-rewind-fx" aria-hidden><b>◀◀ REWIND</b></div>}
         </div>
@@ -319,19 +378,20 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         {/* [추가 김홍경 12/09] 대결 화면처럼 목표 문장 + 입력창, 반박이 저절로 타이핑됨 */}
         {beat.kind === "answer" && <div className="vn-typing">
           <p className="vn-target"><i>{Text.ui.target}</i>{beat.answer}</p>
-          <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} ↵</b>}</div>
+          <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} <EnterKey className="btn-key" /></b>}</div>
         </div>}
       </div>
 
       <div className="vn-dialog">
-        <p aria-label={beat.text}>
-          {speaker && <b>【{speaker}】</b>}
-          <span>{chars.slice(0, shownCount).join("")}</span><span className="vn-ghost">{chars.slice(shownCount).join("")}</span>
+        <p aria-label={plainText}>
+          {/* [수정 김홍경 12/12] 이름은 대사창 위 이름표(탭)로 올리고, 대사는 대사창 전체 폭을 써서 왼쪽 정렬 (이름 때문에 대사 칸이 좁아지지 않게) */}
+          {speaker && <b className={`vn-speaker${speaker === Text.intro.me ? " is-me" : ""}`}>{speaker}</b>}
+          <span className="vn-line">{beat.kind === "answer" && <em className="vn-tip">{Text.intro.tip}</em>}{/* [추가 김홍경 12/12] 타자 방법 안내 배지 */}<MarkedText segs={segs} shown={shownCount} /></span>
           {done && <i className="vn-next">▼</i>}
         </p>
       </div>
 
-      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
+      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}><EscKey /> {Text.intro.skip}</button>
     </section>
   );
 }

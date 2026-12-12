@@ -32,7 +32,11 @@
 .map-place { display: flex; flex-direction: column; gap: 0.3cqh; padding: 0.8cqh 1.6cqh; border: 0.4cqh solid #2a2230; background: #fffaf0ee; color: #2a2230; box-shadow: 0.4cqh 0.4cqh 0 #2a223099; }
 .map-place b { font-size: 2.8cqh; }
 .map-place span { color: #6b6880; font-size: 1.8cqh; }
-.map-hint { padding: 0.6cqh 1.2cqh; background: #2a2230cc; color: #fffaf0; font-size: 1.9cqh; letter-spacing: 0.04em; }
+/* [수정 12/12] 조작 안내: 키 아이콘 + 글자, 세로 배열 */
+.map-hint { display: flex; flex-direction: column; gap: 1.1cqh; padding: 1.3cqh 1.8cqh 1.6cqh; border: 0.4cqh solid #2a2230; background: #2a2230e6; color: #fffaf0; font-size: 2cqh; letter-spacing: 0.04em; box-shadow: 0.4cqh 0.4cqh 0 #2a223099; }
+.map-hint-row { display: flex; align-items: center; gap: 1.4cqh; }
+.map-hint-key { display: flex; justify-content: center; width: 4.6em; font-size: 0.95em; }
+.map-hint-key .arrow-keys { font-size: 1.15em; }
 
 .map-menu-backdrop { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; background: #1a1830aa; }
 .map-menu { min-width: 46cqh; padding: 2.4cqh 3cqh; border: 0.5cqh solid #2a2230; background: #fffaf0; color: #2a2230; box-shadow: 0.8cqh 0.8cqh 0 #2a2230; }
@@ -45,7 +49,7 @@
 
 /* [추가 김홍경 11/25] 주인공 위치 표시: 하늘색 '나' 이름표 + 아래를 가리키는 픽셀 화살표 (NPC의 노란 표시와 구분) */
 .player-tag {
-  position: absolute; z-index: 4; transform: translate(-50%, -100%); pointer-events: none;
+  position: absolute; z-index: 2; /* [수정 12/12] 4 → 2: 상대 이름표(3)와 겹치면 나 표시가 뒤로 */ transform: translate(-50%, -100%); pointer-events: none;
   display: flex; flex-direction: column; align-items: center; /* [수정 김홍경 11/25] 통통 튀는 애니메이션 제거: 캐릭터가 움직일 때만 따라 움직임 */
 }
 .player-me {
@@ -60,7 +64,11 @@
 @keyframes npc-bounce { 50% { transform: translateY(-0.6cqh); } }
 @keyframes npc-blink { 50% { opacity: 0.4; } }
 @keyframes bubble-pop { from { transform: translate(-50%, -80%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .npc-mark, .npc-plate kbd, .npc-bubble, .player-tag { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .npc-mark, .npc-plate kbd, .npc-plate .npc-key, .npc-bubble, .player-tag { animation: none; } }
 
 /* 맵 확대 배경 (MapCloseup) */
 .map-closeup { position: absolute; top: 58%; left: 50%; width: 260%; aspect-ratio: 16 / 9; }
+
+/* [추가 12/12] NPC 이름표의 SPACE 글자 → Space 키 아이콘, 이동 메뉴 아래 안내 → 키 아이콘 */
+.npc-plate .npc-key { font-size: 1.35cqh; animation: npc-blink 1s steps(1) infinite; }
+.map-menu .map-menu-hint { display: flex; margin: 1.8cqh 0 0; color: #6b6880; font-size: 1.8cqh; }

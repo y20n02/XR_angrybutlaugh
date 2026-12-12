@@ -106,8 +106,8 @@ export const MAPS: Record<string, MapDef> = {
     ],
     npcs: [
       { x: 7, y: 7, dir: "down", look: { hairStyle: "messy", glasses: true, hair: "#1f1a24", skin: "#f1c39c", shirt: "#8a8488", tie: "#8a8488", pants: "#25232a", shoes: "#e6e2dc" } }, /* [수정 hyerinci 12/12] 학교_하 소극적인 팀원 = 안경 남학생 */
-      { x: 16, y: 8, dir: "left", look: { hairStyle: "messy", hair: "#8a6a44", skin: "#f1c39c", jacket: "#2e2c34", shirt: "#8e8c94", tie: "#8e8c94", pants: "#5a6a86", shoes: "#e6e2dc" } }, /* 학교_중 자기주장이 강한 팀원 = 후드 남학생 */
-      { x: 12, y: 3, dir: "down", look: { hairStyle: "bun", hair: "#d9bf7a", skin: "#f1c39c", shirt: "#cdb08e", tie: "#cdb08e", pants: "#8ea0bc", shoes: "#ece8e2" } }, /* 학교_상 무책임한 팀원 = 금발 여학생 */
+      { x: 16, y: 8, dir: "left", look: { hairStyle: "bun", hair: "#d9bf7a", skin: "#f1c39c", shirt: "#cdb08e", tie: "#cdb08e", pants: "#8ea0bc", shoes: "#ece8e2" } },
+      { x: 12, y: 3, dir: "down", look: { hairStyle: "messy", hair: "#8a6a44", skin: "#f1c39c", jacket: "#2e2c34", shirt: "#8e8c94", tie: "#8e8c94", pants: "#5a6a86", shoes: "#e6e2dc" } },
     ],
   },
   shop: {

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Text from "../locales/ko.json";
+import { ArrowKeys, EnterKey, EscKey, KeyHints, SpaceKey, UpDownKeys } from "./KeyIcons";
+import "./rewards.css";
 import { COLS, ROWS, TILE, MAPS, playerLook, npcText } from "./maps";
 import type { Dir, Look, MapDef, Palette, Prop } from "./maps";
 import "./map-screen.css";
@@ -13,6 +15,7 @@ type MapProps = {
   onChangeMap: (id: string) => void;
   onTalk: (mapId: string, level: number) => void;
   onTitle: () => void;
+  walkVolume: number;
   onTone: (frequency: number, duration?: number) => void;
 };
 
@@ -352,7 +355,7 @@ function makeWalkers(mapId: string): Walker[] {
   });
 }
 
-export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, onTone }: MapProps) {
+export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, onTone, walkVolume }: MapProps) {
   const def = MAPS[mapId];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const player = useRef<Actor | null>(null);
@@ -373,6 +376,20 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
     if (level < unlocked || (level === 2 && save.certificates[mapId])) return "cleared";
     return "open";
   };
+
+  const walkAudioRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    if (walkVolume <= 0) return;
+    const audio = new Audio(import.meta.env.BASE_URL + "wood-1.3x-plus2.mp3");
+    audio.loop = true;
+    audio.playbackRate = 1.2;
+    audio.volume = Math.min(1, walkVolume * 2);
+    walkAudioRef.current = audio;
+    return () => {
+      audio.pause();
+      walkAudioRef.current = null;
+    };
+  }, [walkVolume]);
 
   /* 맵 그리기 + 이동 루프 */
   useEffect(() => {
@@ -458,6 +475,14 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
         if (doors.has(`${nx},${ny}`)) { held.current = []; setMenu(Math.max(0, MAP_IDS.indexOf(mapId))); onTone(520, 0.06); }
         else if (!blocked[ny]?.[nx] && npcAt(nx, ny) < 0) { p.from = [p.x, p.y]; p.x = nx; p.y = ny; p.moving = true; p.t0 = time; lastNear = null; setNear(null); }
         else if (turned) { lastPosition[mapId] = { x: p.x, y: p.y, dir: p.dir }; updateNear(); }
+      }
+      const walkAudio = walkAudioRef.current;
+      const walking = p.moving && ui.current.menu === null && !ui.current.bubble;
+      if (walkAudio && walking && walkAudio.paused) {
+        void walkAudio.play().catch(() => {});
+      } else if (walkAudio && !walking && !walkAudio.paused) {
+        walkAudio.pause();
+        walkAudio.currentTime = 0;
       }
       walkers.current.forEach((n, i) => stepWalker(n, i, time));
 
@@ -546,7 +571,7 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
         return (
           <div key={i} ref={(el) => { tagRefs.current[i] = el; }} className={`npc-tag ${state}${isNear ? " near" : ""}`} style={at(w.x, w.y, w.w, 5)}>
             {isNear
-              ? <span className="npc-plate"><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <kbd>{Text.map.talk}</kbd>}</span>
+              ? <span className="npc-plate"><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <SpaceKey className="npc-key" />}</span>
               : <span className="npc-mark">{state === "locked" ? <LockIcon /> : state === "cleared" ? "✓" : "!"}</span>}
           </div>
         );
@@ -565,7 +590,12 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
 
       <div className="map-hud">
         <div className="map-place"><b>{scenario.name}</b><span>{scenario.setting}</span></div>
-        <div className="map-hint">{Text.map.hint}</div>
+        {/* [수정 12/12] 조작 안내를 키 모양 아이콘 + 세로 배열로 */}
+        <div className="map-hint">
+          <div className="map-hint-row"><span className="map-hint-key"><ArrowKeys /></span><span>{Text.map.hintMove}</span></div>
+          <div className="map-hint-row"><span className="map-hint-key"><SpaceKey /></span><span>{Text.map.hintTalk}</span></div>
+          <div className="map-hint-row"><span className="map-hint-key"><EscKey /></span><span>{Text.map.hintMenu}</span></div>
+        </div>
       </div>
 
       {menu !== null && (
@@ -579,7 +609,7 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
                 {id === mapId && <small>{Text.map.here}</small>}
               </button>
             ))}
-            <p>{Text.map.menuHint}</p>
+            <KeyHints className="map-menu-hint" items={[{ keys: <UpDownKeys />, label: Text.keys.select }, { keys: <EnterKey />, label: Text.keys.go }, { keys: <EscKey />, label: Text.keys.close }]} />
           </div>
         </div>
       )}

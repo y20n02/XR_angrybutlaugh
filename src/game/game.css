@@ -452,6 +452,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
 .final-line { margin: 11px 0; color: #d4c8ac; font-family: var(--font-read); font-size: 14px; line-height: 1.6; }
 .ending-actions { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .ending-actions .action-button { min-height: 40px; }
+/* [추가 김홍경 12/12] STAGE CLEAR 방향키 선택: 두 버튼 자리 폭을 같게 해서 선택이 바뀌어도 흔들리지 않게 */
+.win-choice > button { min-width: 150px; }
+.win-choice-hint { display: flex; margin: 10px 0 0; color: var(--ui-muted, #a9a2cf); font-size: 13px; text-align: center; } /* [수정 12/12] 키 아이콘 안내 줄 */
 .over-content { width: min(560px, 84%); padding: 35px 30px; border-color: #a45655; background: #201922f5; }
 .over-content h1 { color: #f17869; text-shadow: 3px 4px #542837; }
 .over-content h2 { color: #dbc6bc; }
@@ -680,30 +683,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
 @keyframes battle-burst { 0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } }
 
 /* 반박 성공 순간 상대가 맞은 듯 하얗게 번쩍이며 흔들림 (a/b는 연속 성공에도 다시 재생되게) */
-.stage-character.hit-a .portrait { animation: opponent-hit-a 0.5s ease-out; }
-.stage-character.hit-b .portrait { animation: opponent-hit-b 0.5s ease-out; }
-@keyframes opponent-hit-a { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
-@keyframes opponent-hit-b { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
+.stage-character.hit-a .portrait { animation: opponent-tremble-a 0.08s linear 14 both; } /* [수정 김홍경 12/12] 인트로처럼 약 1.1초 벌벌 떪 (전: 0.5초 크게 흔들림 + 번쩍) */
+.stage-character.hit-b .portrait { animation: opponent-tremble-b 0.08s linear 14 both; }
+@keyframes opponent-tremble-a { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: -5px 1px; rotate: -0.4deg; } 75% { translate: 5px -1px; rotate: 0.4deg; } }
+@keyframes opponent-tremble-b { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: -5px 1px; rotate: -0.4deg; } 75% { translate: 5px -1px; rotate: 0.4deg; } }
 
-/* [추가 김홍경 12/10] 당황·언짢음(FLUSTERED) 표정 — 그림이 하나라 색·떨림 + 「!?」·💢·💦로 표현 */
-.has-art.face-flustered .portrait-art { filter: saturate(1.2) sepia(0.15) hue-rotate(-12deg) brightness(1.04); animation: flustered-tremble 0.12s steps(2) 10; }
+/* [추가 김홍경 12/10] 당황·언짢음(FLUSTERED) 표정 — 그림이 하나라 색·떨림으로 표현 ([수정 김홍경 12/12] 이모티콘은 뺌) */
+.has-art.face-flustered .portrait-art { filter: saturate(1.2) sepia(0.15) hue-rotate(-12deg) brightness(1.04); } /* [수정 김홍경 12/12] 떨림은 위 opponent-tremble로 통일, 여기선 붉은 색조만 */
+.vn-lineup .has-art.face-flustered .portrait-art { animation: none; } /* 인트로 무대에서는 떨림 없이 색만 */
 .face-flustered .brow { top: 41%; height: 4%; }
 .face-flustered .brow.left { transform: rotate(13deg); }
 .face-flustered .brow.right { transform: rotate(-13deg); }
 .face-flustered .mouth { top: 69%; left: 44%; width: 13%; height: 7%; border: 2px solid #783e43; border-radius: 50%; background: #57303a; }
 .mood-flustered .player-back { animation: player-step 360ms steps(4) 1; }
-.face-fx { position: absolute; z-index: 7; inset: 0; pointer-events: none; }
-.face-fx i { position: absolute; font-style: normal; line-height: 1; text-shadow: 2px 2px 0 #090912; }
-.fx-shock { top: 4%; left: 22%; color: #fff3c4; font-size: clamp(26px, calc(var(--vw) * 3), 42px); font-weight: 900; -webkit-text-stroke: 1px #090912; animation: fx-pop 0.35s cubic-bezier(0.2, 1.8, 0.4, 1) both, fx-bob 0.9s ease-in-out 0.35s infinite; }
-.fx-vein { top: 10%; right: 24%; font-size: clamp(24px, calc(var(--vw) * 2.6), 36px); animation: fx-pop 0.3s 0.1s cubic-bezier(0.2, 1.8, 0.4, 1) both, fx-throb 0.6s ease-in-out 0.4s infinite; }
-.fx-sweat { top: 20%; right: 16%; font-size: clamp(20px, calc(var(--vw) * 2.2), 30px); animation: fx-drip 1.4s ease-in 0.2s infinite both; }
-.fx-sweat-2 { top: 26%; right: auto; left: 18%; font-size: clamp(14px, calc(var(--vw) * 1.6), 22px); animation-delay: 0.8s; }
-@keyframes flustered-tremble { 50% { translate: 2px 0; } }
-@keyframes fx-pop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes fx-bob { 50% { translate: 0 -4px; } }
-@keyframes fx-throb { 50% { scale: 1.2; } }
-@keyframes fx-drip { 0% { opacity: 0; translate: 0 -6px; } 20% { opacity: 1; } 100% { opacity: 0; translate: 0 22px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .time-spark, .time-danger .time-sec, .time-danger .time-fill, .time-danger .time-bomb, .fx-shock, .fx-vein, .fx-sweat, .has-art.face-flustered .portrait-art, .stage-character.hit-a .portrait, .stage-character.hit-b .portrait { animation: none; }
+  .time-spark, .time-danger .time-sec, .time-danger .time-fill, .time-danger .time-bomb, .has-art.face-flustered .portrait-art, .stage-character.hit-a .portrait, .stage-character.hit-b .portrait { animation: none; }
 }

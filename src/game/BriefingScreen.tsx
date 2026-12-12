@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import Text from "../locales/ko.json";
 import { npcText, opponentName } from "./maps";
+import { EnterKey, EscKey, KeyHints, UpDownKeys } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 import "./briefing-theme.css";
 
 /* 난이도를 고른 뒤 대결 직전에 나오는 상대 소개 화면. 문구는 ko.json의 briefing에서 고칩니다. */
@@ -55,7 +56,7 @@ function BriefingScreen({ scenarioId, level, Portrait, onTone, onStart, onBack }
           <p>{Text.briefing.kicker}</p>
           <h2>{opponentName(scenarioId, level)}</h2>
           <strong>{info.role ?? scenario.role}</strong>
-          <span>{scenario.name} · {scenario.setting} · {Text.ui.difficulty[level]}</span>
+          <span>{scenario.name} / {scenario.setting} / {Text.ui.difficulty[level]}</span>
         </div>
         <div className="briefing-menu" data-ui>
           {TOPICS.map((topic, index) => <button key={topic} className={selected === index ? "selected" : ""} onClick={() => select(index)}>{topic}</button>)}
@@ -63,7 +64,7 @@ function BriefingScreen({ scenarioId, level, Portrait, onTone, onStart, onBack }
         </div>
         <div className="briefing-box"><p key={selected}>{lines[selected]}</p></div>
       </div>
-      <span className="briefing-hint">{Text.briefing.hint}</span>
+      <KeyHints className="briefing-hint" items={[{ keys: <UpDownKeys />, label: Text.keys.select }, { keys: <EnterKey />, label: Text.keys.confirm }, { keys: <EscKey />, label: Text.keys.back }]} />
     </section>
   );
 }

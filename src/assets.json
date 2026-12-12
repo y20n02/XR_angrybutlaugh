@@ -78,7 +78,7 @@
     },
     "team-1": {
       "url": "characters/team-1.webp",
-      "description": "학교 중 · 자기주장이 강한 팀원 (후드 남학생)",
+      "description": "학교 중 · 자기주장이 강한 팀원 (금발 여학생)",
       "bust": "characters/team-1-bust.webp",
       "faces": {
         "normal": "characters/team-1-bust.webp",
@@ -90,7 +90,7 @@
     },
     "team-2": {
       "url": "characters/team-2.webp",
-      "description": "학교 상 · 무책임한 팀원 (금발 여학생)",
+      "description": "학교 상 · 무책임한 팀원 (후드 남학생)",
       "bust": "characters/team-2-bust.webp",
       "faces": {
         "normal": "characters/team-2-bust.webp",
@@ -140,11 +140,13 @@
   "players": {
     "f": {
       "front": "characters/player-f-front.webp",
+      "frontBust": "characters/player-f-front-bust.webp",
       "back": "characters/player-f-back.webp",
       "description": "여자 주인공"
     },
     "m": {
       "front": "characters/player-m-front.webp",
+      "frontBust": "characters/player-m-front-bust.webp",
       "back": "characters/player-m-back.webp",
       "description": "남자 주인공"
     }
