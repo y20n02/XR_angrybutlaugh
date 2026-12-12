@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { ComponentType, MutableRefObject } from "react";
+import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
-import { MapCloseup } from "./MapScreen";
 import { speak, stopVoice, unlockVoice } from "./tts";
 import type { VoiceRole } from "./tts";
 /* [추가 김홍경 12/09] 인트로 대사 TTS 음성 on/off. 남자 목소리 준비 전까지 꺼 둠 (효과음은 그대로) */
@@ -15,7 +14,8 @@ const VOICE_ENABLED = false;
    - [추가 김홍경 12/09] answer: 상대 앞에서 반박(answer)이 입력창에 저절로 타이핑되고, 다 치면 상대 멘탈이 깎이며 놀란 표정
    - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player
    - [수정 김홍경 12/12] 인트로 3장면 구성: ①자취방 독백 → ②되감기 + 한 장면 안에서 동기·팀원·손님이 차례로 왼쪽에서 페이드인 → 도발 → 반박 타이핑 → 페이드아웃 → ③후련한 마무리(ending)
-     name: 대사창 이름(예: "영식 · 회사 동기"), exit: 이 장면 끝에 인물이 페이드아웃, ending: 불 켜진 방 + 마지막 문장 */
+     name: 대사창 이름(예: "영식 · 회사 동기"), ending: 불 켜진 방 + 마지막 문장
+   - [수정 김홍경 12/12] 2장면은 세 명이 한 무대에 동시에 서 있고, 말하는 사람만 스포트라이트를 받아 밝고 크게, 나머지는 어둡게 (장면이 끊기지 않음) */
 type IntroProps = {
   T: any;
   frameRef: MutableRefObject<((dt: number) => void) | null>;
@@ -25,8 +25,10 @@ type IntroProps = {
   soundOn: boolean; /* [추가 김홍경 12/09] 효과음 끄면 TTS도 끔 */
 };
 
-type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole; name?: string; exit?: boolean }; /* [수정 김홍경 12/12] name·exit 추가 */
+type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole; name?: string }; /* [수정 김홍경 12/12] name 추가 */
 const BEATS = Text.intro.beats as Beat[];
+/* [추가 김홍경 12/12] 2장면 무대에 왼쪽부터 서는 순서 */
+const LINEUP = ["office", "team", "shop"];
 
 /* [추가 김홍경 12/09] 장면마다 누가 읽는지: 따로 안 적으면 상대 = 남자 목소리, 나·마지막 문장 = 주인공, 나머지 = 나레이션 */
 function voiceOf(beat: Beat): VoiceRole {
@@ -238,8 +240,12 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   const hit = beat.kind === "answer" && done; /* 반박을 다 치고 Enter → 상대가 놀람 */
   /* [수정 김홍경 12/12] beat.name이 있으면 그 이름(영식·영호·영철 등)을 씀 */
   const speaker = beat.name ?? (beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "");
-  /* [추가 김홍경 12/12] exit 장면은 다음으로 넘어가기 직전에 인물이 오른쪽으로 페이드아웃 */
-  const leaving = !!beat.exit && done && elapsed >= typingSeconds + holdSeconds - 0.45;
+  /* [추가 김홍경 12/12] 무대 위 각 인물의 표정: 지금 말하는 사람은 이 장면 표정, 나머지는 자기 차례에 마지막으로 지었던 표정(아직 차례 전이면 NORMAL) */
+  const lineupFace = (kind: string) => {
+    if (kind === beat.character) return hit ? "FLUSTERED" : beat.face;
+    for (let i = index; i >= 0; i--) if (BEATS[i].character === kind) return BEATS[i].face;
+    return "NORMAL";
+  };
   /* 상대 멘탈 게이지: answer 장면은 100 → 깎임, 바로 다음 장면은 깎인 값 그대로 (beat.mental로 직접 정할 수도 있음) */
   const mental = beat.kind === "answer" ? (hit ? T.tutorial.introMentalAfter : 100) : BEATS[index - 1]?.kind === "answer" ? T.tutorial.introMentalAfter : beat.mental;
 
@@ -313,10 +319,18 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
       <FrameArt />
 
       <div className="vn-window">
-        {/* [수정 김홍경 12/12] 인물 장면은 key를 "lineup" 하나로 묶어 장면이 끊기지 않게 하고, 배경·인물만 인물별로 바뀜 (배경은 크로스페이드, 인물은 왼쪽에서 페이드인) */}
+        {/* [수정 김홍경 12/12] 인물 장면은 key "lineup" 하나라 장면이 끊기지 않음. 세 명이 동시에 서 있고 말하는 사람만 스포트라이트 */}
         <div className="vn-scene" key={beat.character ? "lineup" : beat.kind}>
           {beat.character
-            ? <><div className="vn-bg" key={`bg-${beat.character}`}><MapCloseup mapId={beat.character} /></div><div key={`p-${beat.character}`} className={`vn-portrait vn-enter-left${done ? "" : " talking"}${hit ? " hit" : ""}${leaving ? " leaving" : ""}`}><Portrait kind={beat.character} face={hit ? "FLUSTERED" : beat.face} /></div></>
+            ? <div className="vn-lineup" style={{ "--spot": LINEUP.indexOf(beat.character) } as CSSProperties}>
+                <div className="vn-spot" aria-hidden />
+                {LINEUP.map((kind, slot) => {
+                  const active = kind === beat.character;
+                  return <div key={kind} className={`vn-slot${active ? " active" : ""}`} style={{ "--slot": slot } as CSSProperties}>
+                    <div className={`vn-portrait${active && !done ? " talking" : ""}${active && hit ? " hit" : ""}`}><Portrait kind={kind} face={lineupFace(kind)} /></div>
+                  </div>;
+                })}
+              </div>
             : <RoomScene lightsOn={beat.kind !== "finale" && beat.kind !== "rewind"} />}
           {beat.kind === "rewind" && <div className="vn-rewind-fx" aria-hidden><b>◀◀ REWIND</b></div>}
         </div>

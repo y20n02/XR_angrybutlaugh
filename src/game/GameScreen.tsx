@@ -312,8 +312,7 @@ function Portrait({ kind, face, small = false, level = 0 }: { kind: string; face
         </div>
       </>}
       <span className="portrait-glint">✦</span>
-      {/* [추가 김홍경 12/10] 그림이 표정별로 따로 없어서, 당황·언짢음은 땀(💦)·핏대(💢)·「!?」를 얼굴 근처에 띄워 표현 */}
-      {face === "FLUSTERED" && <span className="face-fx" aria-hidden="true"><i className="fx-shock">!?</i><i className="fx-vein">💢</i><i className="fx-sweat">💦</i><i className="fx-sweat fx-sweat-2">💧</i></span>}
+      {/* [수정 김홍경 12/12] 당황·언짢음 이모티콘(!?·💢·💦)은 뺌. 표정은 색·떨림으로만 표현 */}
     </div>
   );
 }
