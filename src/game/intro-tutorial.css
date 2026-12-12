@@ -154,7 +154,9 @@
 @media (prefers-reduced-motion: reduce) { .vn-portrait.tremble .portrait { animation: none; } }
 .vn-dialog .vn-next { position: absolute; right: 2cqh; bottom: 1.2cqh; margin: 0; } /* [추가 김홍경 12/12] ▼는 대사창 오른쪽 아래 고정 */
 
-/* [추가 김홍경 12/12] 대사 들여쓰기: 이름 칸 | 대사 칸. 대사가 두 줄이 되면 두 번째 줄도 대사 시작 위치에 맞춤, 단어 중간에서 끊지 않음 */
-.vn-dialog p { display: flex; align-items: baseline; gap: 1.2cqh; padding-right: 3cqh; }
-.vn-dialog .vn-speaker { flex: none; margin-right: 0; white-space: nowrap; }
-.vn-dialog .vn-line { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
+/* [수정 김홍경 12/12] 대사 배치: 이름은 대사창 왼쪽 위에 걸친 이름표, 대사는 대사창 전체 폭을 쓰고 두 번째 줄도 같은 왼쪽 선에서 시작 (단어 중간에서 끊지 않음) */
+.vn-dialog p { display: block; padding-right: 3cqh; }
+.vn-dialog .vn-speaker { position: absolute; z-index: 2; top: -4.4cqh; left: 2.4cqh; margin: 0; padding: 0.5cqh 1.8cqh; border: 0.4cqh solid #14122e; background: #4b4196; box-shadow: 0 0 0 0.3cqh #b9b0e6; color: #ffffff; font-size: 2.6cqh; line-height: 1.2; letter-spacing: 0.04em; white-space: nowrap; text-shadow: 0.2cqh 0.2cqh 0 #14122e; }
+.vn-dialog .vn-speaker.is-me { background: #b8862a; box-shadow: 0 0 0 0.3cqh #ffd84a; }
+.vn-dialog .vn-line { display: block; word-break: keep-all; overflow-wrap: break-word; }
+.vn-dialog { padding-top: 2.8cqh; }
