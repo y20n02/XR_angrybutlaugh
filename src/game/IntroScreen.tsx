@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
@@ -64,16 +64,6 @@ function MarkedText({ segs, shown }: { segs: Seg[]; shown: number }) {
     /* 강조 배경이 안 보이는 글자 자리까지 미리 칠해지지 않게, 보이는 부분과 숨은 부분을 따로 그림 */
     return <Fragment key={i}>{visible && <span className={cls}>{visible}</span>}{hidden && <span className={`vn-ghost${cls ? ` ${cls}` : ""}`}>{hidden}</span>}</Fragment>;
   })}</>;
-}
-
-/* [추가 김홍경 12/12] 대사가 한 줄에 다 들어가게: 줄바꿈 없이 그려 보고 넘치면 --fit(글자 크기 배율)을 줄임. cqh 기준이라 창 크기가 바뀌어도 비율 유지 */
-function useFitOneLine(ref: { current: HTMLElement | null }, key: unknown) {
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--fit", "1");
-    if (el.scrollWidth > el.clientWidth + 1) el.style.setProperty("--fit", String((el.clientWidth / el.scrollWidth) * 0.97));
-  }, [key]);
 }
 
 /* ---------- 자취방 장면 (288×132 도트) ---------- */
@@ -266,8 +256,6 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   const [index, setIndex] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [speechDone, setSpeechDone] = useState(true);
-  const dialogRef = useRef<HTMLParagraphElement>(null); /* [추가 김홍경 12/12] 한 줄 맞춤 */
-  const targetRef = useRef<HTMLParagraphElement>(null);
   const beat = BEATS[index];
   const segs = parseMarks(beat.text); /* [수정 김홍경 12/12] **강조**·[키] 기호를 뺀 글자로 셈 */
   const plainText = segs.map((seg) => seg.text).join("");
@@ -291,8 +279,6 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   /* 상대 멘탈 게이지: answer 장면은 100 → 깎임, 바로 다음 장면은 깎인 값 그대로 (beat.mental로 직접 정할 수도 있음) */
   const mental = beat.kind === "answer" ? (hit ? T.tutorial.introMentalAfter : 100) : BEATS[index - 1]?.kind === "answer" ? T.tutorial.introMentalAfter : beat.mental;
 
-  useFitOneLine(dialogRef, `${started}-${index}`);
-  useFitOneLine(targetRef, `${started}-${index}`);
   const finish = () => { stopVoice(); onDone(); };
   const nextBeat = () => {
     if (index + 1 >= BEATS.length) { finish(); return; }
@@ -333,8 +319,9 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   useEffect(() => {
     if (!hit) return;
     onTone(740, 0.14);
-    const timers = Array.from({ length: 9 }, (_, i) => window.setTimeout(() => onTone(i % 2 ? 196 : 247, 0.055), 170 + i * 80));
-    timers.push(window.setTimeout(() => onTone(330, 0.18), 170 + 9 * 80 + 40));
+    /* [수정 김홍경 12/12] 소리를 느리게: 80ms 간격 9번 → 150ms 간격 7번, 음 길이도 늘림 */
+    const timers = Array.from({ length: 7 }, (_, i) => window.setTimeout(() => onTone(i % 2 ? 196 : 247, 0.09), 200 + i * 150));
+    timers.push(window.setTimeout(() => onTone(330, 0.28), 200 + 7 * 150 + 60));
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [hit]);
   useEffect(() => {
@@ -387,16 +374,16 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         {mental !== undefined && <div className="vn-mental"><span>{Text.ui.mental}</span><div><i style={{ width: `${mental}%` }} /></div><b>{mental}</b></div>}
         {/* [추가 김홍경 12/09] 대결 화면처럼 목표 문장 + 입력창, 반박이 저절로 타이핑됨 */}
         {beat.kind === "answer" && <div className="vn-typing">
-          <p ref={targetRef} className="vn-target"><i>{Text.ui.target}</i>{beat.answer}</p>
+          <p className="vn-target"><i>{Text.ui.target}</i>{beat.answer}</p>
           <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} ↵</b>}</div>
         </div>}
       </div>
 
       <div className="vn-dialog">
-        <p ref={dialogRef} aria-label={plainText}>
-          {speaker && <b>【{speaker}】</b>}
-          {beat.kind === "answer" && <em className="vn-tip">{Text.intro.tip}</em>}{/* [추가 김홍경 12/12] 타자 방법 안내 배지 */}
-          <MarkedText segs={segs} shown={shownCount} />
+        <p aria-label={plainText}>
+          {/* [수정 김홍경 12/12] 이름은 왼쪽 칸에 고정, 대사는 오른쪽 칸에서 줄바꿈 → 두 번째 줄도 대사 시작 위치에 맞춰 들여쓰기 */}
+          {speaker && <b className="vn-speaker">【{speaker}】</b>}
+          <span className="vn-line">{beat.kind === "answer" && <em className="vn-tip">{Text.intro.tip}</em>}{/* [추가 김홍경 12/12] 타자 방법 안내 배지 */}<MarkedText segs={segs} shown={shownCount} /></span>
           {done && <i className="vn-next">▼</i>}
         </p>
       </div>
