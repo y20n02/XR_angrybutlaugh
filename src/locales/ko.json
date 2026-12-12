@@ -70,7 +70,7 @@
     "start": "▶ 클릭하거나 Enter를 누르면 시작해요",
     "startSub": "효과음이 나와요 · ESC로 건너뛰기",
     "beats": [
-      { "kind": "narration", "name": "나", "text": "하... 오늘도 힘든 하루가 끝났다.." },
+      { "kind": "narration", "name": "나", "text": "하.. 오늘도 왜 이렇게 날 짜증나게 하는 사람이 많지..?!" },
       { "kind": "narration", "name": "나", "text": "왜 그때 그렇게 말하지 못했지... 후회되네..." },
       { "kind": "rewind", "text": "…만약 그 순간으로 다시 돌아간다면?" },
       { "kind": "taunt", "character": "office", "name": "영식 · 회사 동기", "face": "SMIRK", "text": "너 조사한 자료 다끝났지? 나한테 넘겨줘!!내가 부장님한테 보고할게^^" },

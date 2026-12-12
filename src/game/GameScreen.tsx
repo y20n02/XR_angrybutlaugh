@@ -93,7 +93,7 @@ const T = DebugPanel.define({
     introHoldSeconds: { value: 1.4, min: 0.4, max: 5, step: 0.1, label: "인트로 문장 유지 시간 (초)" },
     introFinaleSeconds: { value: 2.2, min: 0.5, max: 6, step: 0.1, label: "인트로 마지막 문장 유지 시간 (초)" },
     /* [추가 김홍경 12/09] 인트로 '다시 그 순간으로' 장면: 반박이 입력창에 쳐지는 속도, 다 친 뒤 남는 상대 멘탈 */
-    introAnswerCharsPerSecond: { value: 9, min: 3, max: 30, step: 1, label: "인트로 반박 자동 타이핑 속도 (초당 글자)" },
+    introAnswerCharsPerSecond: { value: 14, /* [수정 김홍경 12/12] 9 → 14 더 빠르게 */ min: 3, max: 30, step: 1, label: "인트로 반박 자동 타이핑 속도 (초당 글자)" },
     introMentalAfter: { value: 55, min: 0, max: 100, step: 1, label: "인트로 반박 후 상대 멘탈 (%)" },
     typos: { value: 3, min: 0, max: 8, step: 1, label: "튜토리얼 허용 오타 수" },
     startAnger: { value: 30, min: 0, max: 60, step: 1, label: "튜토리얼 시작 분노" },
