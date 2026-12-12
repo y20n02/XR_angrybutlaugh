@@ -15,7 +15,7 @@
 /* 상대 초상화: 원본이 전신 그림이라 크게 키워서 가슴 위(상반신)만 보이게 */
 .vn-portrait { position: absolute; inset: 0; animation: vn-rise 0.3s steps(4) both; }
 .vn-portrait .portrait { position: absolute; inset: 0; }
-.vn-portrait.talking .portrait { animation: vn-talk 0.32s steps(2) infinite; }
+.vn-portrait.talking .portrait { animation: vn-talk 1.1s ease-in-out infinite; } /* [수정 김홍경 12/12] 0.32s steps(2) → 부드럽게 천천히 (깜빡임처럼 보여서) */
 .vn-portrait .portrait { filter: drop-shadow(0.8cqh 0 0 #14122e) drop-shadow(-0.8cqh 0 0 #14122e); }
 .vn-portrait .portrait-shadow, .vn-portrait .portrait-glint { display: none; }
 .vn-portrait .has-art .portrait-art { inset: -5% auto auto 50%; width: auto; max-width: none; height: 330%; aspect-ratio: 1; translate: -50% 0; object-position: center top; }
@@ -53,15 +53,15 @@
 .vn-input.sent { box-shadow: 0 0 0 0.3cqh #ffd84a; }
 .vn-caret { display: inline-block; width: 0.4cqh; height: 3.4cqh; margin-left: 0.3cqh; background: #f4f1ff; animation: vn-blink 0.6s steps(1) infinite; }
 .vn-enter { position: absolute; right: 1.2cqh; padding: 0.4cqh 1.4cqh; background: #ffd84a; color: #14122e; font-family: var(--font-ui); font-size: 2.2cqh; animation: vn-press 0.25s steps(2) both; }
-.vn-portrait.hit .portrait { animation: vn-shake 0.4s steps(4) both; }
+.vn-portrait.hit .portrait { animation: vn-shake 0.45s ease-out both; } /* [수정 김홍경 12/12] steps(4) → 부드럽게 */
 
 @keyframes vn-fade { from { opacity: 0; } }
 @keyframes vn-rise { from { opacity: 0; transform: translateY(3cqh); } }
-@keyframes vn-talk { 50% { transform: translateY(-0.5cqh); } }
+@keyframes vn-talk { 50% { transform: translateY(-0.3cqh); } }
 @keyframes vn-blink { 50% { opacity: 0; } }
 @keyframes vn-rewind { 50% { transform: translateY(1.2cqh); } }
 @keyframes vn-press { from { transform: scale(1.3); filter: brightness(1.6); } }
-@keyframes vn-shake { 25% { transform: translateX(-1.2cqh); } 50% { transform: translateX(1.2cqh); } 75% { transform: translateX(-0.6cqh); } }
+@keyframes vn-shake { 25% { transform: translateX(-0.7cqh); } 50% { transform: translateX(0.6cqh); } 75% { transform: translateX(-0.3cqh); } }
 @media (prefers-reduced-motion: reduce) { .vn-scene, .vn-portrait, .vn-portrait .portrait, .vn-next, .vn-rewind-fx, .vn-rewind-fx b, .vn-gate-start, .vn-caret, .vn-typing, .vn-enter { animation: none; } }
 
 /* 대결 전 상대 소개 */
