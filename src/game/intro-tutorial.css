@@ -125,12 +125,16 @@
   .tutorial-coach p { font-size: 13px; }
 }
 
-/* [추가 김홍경 12/12] 인트로 2장면: 한 장면 안에서 인물이 차례로 왼쪽에서 페이드인 → (exit 장면 끝) 오른쪽으로 페이드아웃, 배경은 인물별로 크로스페이드 */
-.vn-bg { position: absolute; inset: 0; overflow: hidden; animation: vn-fade 0.6s ease-out both; }
-.vn-portrait.vn-enter-left { animation: vn-enter-left 0.6s ease-out both; }
-.vn-portrait.leaving { animation: vn-leave-right 0.45s ease-in forwards; }
-@keyframes vn-enter-left { from { opacity: 0; transform: translateX(-35%); } to { opacity: 1; transform: none; } }
-@keyframes vn-leave-right { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(25%); } }
 /* 3장면 마무리(ending): 불 켜진 방 + 금빛 큰 글씨 */
 .vn-ending .vn-dialog p { color: #ffd84a; font-size: 3.6cqh; letter-spacing: 0.04em; }
-@media (prefers-reduced-motion: reduce) { .vn-bg, .vn-portrait.vn-enter-left, .vn-portrait.leaving { animation-duration: 0.01ms; } }
+
+/* [추가 김홍경 12/12] 인트로 2장면 무대: 동기·팀원·손님이 동시에 서 있고(왼쪽부터 차례로 등장), 말하는 사람만 스포트라이트를 받아 밝고 크게, 나머지는 어둡게 */
+.vn-lineup { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #17143a, #0b0a1c 78%, #15122e); }
+.vn-spot { position: absolute; z-index: 1; top: 0; bottom: 0; left: calc(var(--spot, 0) * 33.333% + 16.667%); width: 42%; background: linear-gradient(180deg, #fff6d640, #fff6d61c 65%, #fff6d608); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); transform: translateX(-50%); transition: left 0.45s ease; pointer-events: none; }
+.vn-spot::after { position: absolute; right: 8%; bottom: -4cqh; left: 8%; height: 12cqh; border-radius: 50%; content: ""; background: radial-gradient(ellipse, #fff6d655, transparent 70%); }
+.vn-slot { position: absolute; z-index: 2; top: 6%; bottom: 0; left: calc(var(--slot, 0) * 33.333%); width: 33.333%; filter: brightness(0.3) saturate(0.45); transform: scale(0.9); transform-origin: center bottom; transition: filter 0.4s ease, transform 0.4s ease; animation: vn-slot-in 0.6s ease-out both; animation-delay: calc(var(--slot, 0) * 0.18s); }
+.vn-slot.active { z-index: 3; filter: drop-shadow(0 0 1.6cqh #fff6d666); transform: scale(1.12); }
+.vn-lineup .vn-portrait { animation: none; }
+.vn-lineup .vn-portrait .has-art .portrait-art { top: 0; height: 170%; }
+@keyframes vn-slot-in { from { opacity: 0; translate: -30% 0; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .vn-slot { animation: none; transition: none; } .vn-spot { transition: none; } }
