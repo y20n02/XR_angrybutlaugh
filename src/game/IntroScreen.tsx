@@ -381,8 +381,8 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
 
       <div className="vn-dialog">
         <p aria-label={plainText}>
-          {/* [수정 김홍경 12/12] 이름은 왼쪽 칸에 고정, 대사는 오른쪽 칸에서 줄바꿈 → 두 번째 줄도 대사 시작 위치에 맞춰 들여쓰기 */}
-          {speaker && <b className="vn-speaker">【{speaker}】</b>}
+          {/* [수정 김홍경 12/12] 이름은 대사창 위 이름표(탭)로 올리고, 대사는 대사창 전체 폭을 써서 왼쪽 정렬 (이름 때문에 대사 칸이 좁아지지 않게) */}
+          {speaker && <b className={`vn-speaker${speaker === Text.intro.me ? " is-me" : ""}`}>{speaker}</b>}
           <span className="vn-line">{beat.kind === "answer" && <em className="vn-tip">{Text.intro.tip}</em>}{/* [추가 김홍경 12/12] 타자 방법 안내 배지 */}<MarkedText segs={segs} shown={shownCount} /></span>
           {done && <i className="vn-next">▼</i>}
         </p>
