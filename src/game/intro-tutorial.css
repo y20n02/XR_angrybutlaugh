@@ -124,3 +124,13 @@
   .tutorial-coach { top: 74px; right: 10px; left: 10px; width: auto; padding: 8px; }
   .tutorial-coach p { font-size: 13px; }
 }
+
+/* [추가 김홍경 12/12] 인트로 2장면: 한 장면 안에서 인물이 차례로 왼쪽에서 페이드인 → (exit 장면 끝) 오른쪽으로 페이드아웃, 배경은 인물별로 크로스페이드 */
+.vn-bg { position: absolute; inset: 0; overflow: hidden; animation: vn-fade 0.6s ease-out both; }
+.vn-portrait.vn-enter-left { animation: vn-enter-left 0.6s ease-out both; }
+.vn-portrait.leaving { animation: vn-leave-right 0.45s ease-in forwards; }
+@keyframes vn-enter-left { from { opacity: 0; transform: translateX(-35%); } to { opacity: 1; transform: none; } }
+@keyframes vn-leave-right { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(25%); } }
+/* 3장면 마무리(ending): 불 켜진 방 + 금빛 큰 글씨 */
+.vn-ending .vn-dialog p { color: #ffd84a; font-size: 3.6cqh; letter-spacing: 0.04em; }
+@media (prefers-reduced-motion: reduce) { .vn-bg, .vn-portrait.vn-enter-left, .vn-portrait.leaving { animation-duration: 0.01ms; } }

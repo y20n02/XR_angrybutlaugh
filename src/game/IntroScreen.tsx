@@ -13,7 +13,9 @@ const VOICE_ENABLED = false;
    - narration: 밤의 자취방, taunt: 그 상대의 맵 + 초상화, finale: 불 꺼진 방
    - [추가 김홍경 12/09] rewind: 불 꺼진 방 + 되감기 효과 ("다시 그 순간으로")
    - [추가 김홍경 12/09] answer: 상대 앞에서 반박(answer)이 입력창에 저절로 타이핑되고, 다 치면 상대 멘탈이 깎이며 놀란 표정
-   - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player */
+   - [추가 김홍경 12/09] 대사를 TTS로 읽어 줌 (tts.ts). voice로 목소리 역할을 정할 수 있음: narration / male / female / player
+   - [수정 김홍경 12/12] 인트로 3장면 구성: ①자취방 독백 → ②되감기 + 한 장면 안에서 동기·팀원·손님이 차례로 왼쪽에서 페이드인 → 도발 → 반박 타이핑 → 페이드아웃 → ③후련한 마무리(ending)
+     name: 대사창 이름(예: "영식 · 회사 동기"), exit: 이 장면 끝에 인물이 페이드아웃, ending: 불 켜진 방 + 마지막 문장 */
 type IntroProps = {
   T: any;
   frameRef: MutableRefObject<((dt: number) => void) | null>;
@@ -23,13 +25,13 @@ type IntroProps = {
   soundOn: boolean; /* [추가 김홍경 12/09] 효과음 끄면 TTS도 끔 */
 };
 
-type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole };
+type Beat = { kind: string; text: string; character?: string; face?: string; answer?: string; mental?: number; voice?: VoiceRole; name?: string; exit?: boolean }; /* [수정 김홍경 12/12] name·exit 추가 */
 const BEATS = Text.intro.beats as Beat[];
 
 /* [추가 김홍경 12/09] 장면마다 누가 읽는지: 따로 안 적으면 상대 = 남자 목소리, 나·마지막 문장 = 주인공, 나머지 = 나레이션 */
 function voiceOf(beat: Beat): VoiceRole {
   if (beat.voice) return beat.voice;
-  if (beat.kind === "answer" || beat.kind === "finale") return "player";
+  if (beat.kind === "answer" || beat.kind === "finale" || beat.kind === "ending" || beat.name === Text.intro.me) return "player";
   if (beat.character) return "male";
   return "narration";
 }
@@ -230,11 +232,14 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   const answerChars = Array.from(beat.answer ?? "");
   const answerShown = Math.min(answerChars.length, Math.floor(elapsed * T.tutorial.introAnswerCharsPerSecond));
   const typingSeconds = Math.max(chars.length / T.tutorial.introCharsPerSecond, answerChars.length / T.tutorial.introAnswerCharsPerSecond);
-  const holdSeconds = beat.kind === "finale" ? T.tutorial.introFinaleSeconds : T.tutorial.introHoldSeconds;
+  const holdSeconds = beat.kind === "finale" || beat.kind === "ending" ? T.tutorial.introFinaleSeconds : T.tutorial.introHoldSeconds;
   const shownCount = Math.min(chars.length, Math.floor(elapsed * T.tutorial.introCharsPerSecond));
   const done = shownCount >= chars.length && answerShown >= answerChars.length;
   const hit = beat.kind === "answer" && done; /* 반박을 다 치고 Enter → 상대가 놀람 */
-  const speaker = beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "";
+  /* [수정 김홍경 12/12] beat.name이 있으면 그 이름(영식·영호·영철 등)을 씀 */
+  const speaker = beat.name ?? (beat.kind === "answer" || beat.kind === "finale" ? Text.intro.me : beat.character ? opponentName(beat.character, 0) : "");
+  /* [추가 김홍경 12/12] exit 장면은 다음으로 넘어가기 직전에 인물이 오른쪽으로 페이드아웃 */
+  const leaving = !!beat.exit && done && elapsed >= typingSeconds + holdSeconds - 0.45;
   /* 상대 멘탈 게이지: answer 장면은 100 → 깎임, 바로 다음 장면은 깎인 값 그대로 (beat.mental로 직접 정할 수도 있음) */
   const mental = beat.kind === "answer" ? (hit ? T.tutorial.introMentalAfter : 100) : BEATS[index - 1]?.kind === "answer" ? T.tutorial.introMentalAfter : beat.mental;
 
@@ -308,9 +313,10 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
       <FrameArt />
 
       <div className="vn-window">
-        <div className="vn-scene" key={beat.character ?? beat.kind}>
+        {/* [수정 김홍경 12/12] 인물 장면은 key를 "lineup" 하나로 묶어 장면이 끊기지 않게 하고, 배경·인물만 인물별로 바뀜 (배경은 크로스페이드, 인물은 왼쪽에서 페이드인) */}
+        <div className="vn-scene" key={beat.character ? "lineup" : beat.kind}>
           {beat.character
-            ? <><MapCloseup mapId={beat.character} /><div className={`vn-portrait${done ? "" : " talking"}${hit ? " hit" : ""}`}><Portrait kind={beat.character} face={hit ? "SURPRISED" : beat.face} /></div></>
+            ? <><div className="vn-bg" key={`bg-${beat.character}`}><MapCloseup mapId={beat.character} /></div><div key={`p-${beat.character}`} className={`vn-portrait vn-enter-left${done ? "" : " talking"}${hit ? " hit" : ""}${leaving ? " leaving" : ""}`}><Portrait kind={beat.character} face={hit ? "FLUSTERED" : beat.face} /></div></>
             : <RoomScene lightsOn={beat.kind !== "finale" && beat.kind !== "rewind"} />}
           {beat.kind === "rewind" && <div className="vn-rewind-fx" aria-hidden><b>◀◀ REWIND</b></div>}
         </div>
