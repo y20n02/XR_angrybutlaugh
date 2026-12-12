@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { ComponentType, CSSProperties, MutableRefObject } from "react";
 import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
@@ -36,6 +36,34 @@ function voiceOf(beat: Beat): VoiceRole {
   if (beat.kind === "answer" || beat.kind === "finale" || beat.kind === "ending" || beat.name === Text.intro.me) return "player";
   if (beat.character) return "male";
   return "narration";
+}
+
+/* [추가 김홍경 12/12] 대사 강조 문법: **금색 강조**, [키] → 키 모양. 글자 수는 기호를 뺀 글자로 셈 */
+type Seg = { text: string; kind: "plain" | "em" | "key" };
+function parseMarks(text: string): Seg[] {
+  const segs: Seg[] = [];
+  const re = /\*\*(.+?)\*\*|\[(.+?)\]/g;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) segs.push({ text: text.slice(last, m.index), kind: "plain" });
+    segs.push(m[1] !== undefined ? { text: m[1], kind: "em" } : { text: m[2], kind: "key" });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) segs.push({ text: text.slice(last), kind: "plain" });
+  return segs;
+}
+/* 앞에서부터 shown 글자만 보이게 그림 (나머지는 자리만 차지) */
+function MarkedText({ segs, shown }: { segs: Seg[]; shown: number }) {
+  let left = shown;
+  return <>{segs.map((seg, i) => {
+    const chars = Array.from(seg.text);
+    const visible = chars.slice(0, Math.max(0, left)).join("");
+    const hidden = chars.slice(Math.max(0, left)).join("");
+    left -= chars.length;
+    const cls = seg.kind === "em" ? "vn-em" : seg.kind === "key" ? "vn-key" : undefined;
+    /* 강조 배경이 안 보이는 글자 자리까지 미리 칠해지지 않게, 보이는 부분과 숨은 부분을 따로 그림 */
+    return <Fragment key={i}>{visible && <span className={cls}>{visible}</span>}{hidden && <span className={`vn-ghost${cls ? ` ${cls}` : ""}`}>{hidden}</span>}</Fragment>;
+  })}</>;
 }
 
 /* ---------- 자취방 장면 (288×132 도트) ---------- */
@@ -229,7 +257,9 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   const [elapsed, setElapsed] = useState(0);
   const [speechDone, setSpeechDone] = useState(true);
   const beat = BEATS[index];
-  const chars = Array.from(beat.text);
+  const segs = parseMarks(beat.text); /* [수정 김홍경 12/12] **강조**·[키] 기호를 뺀 글자로 셈 */
+  const plainText = segs.map((seg) => seg.text).join("");
+  const chars = Array.from(plainText);
   /* [추가 김홍경 12/09] answer 장면: 대사창 안내(text)와 별개로 입력창에 반박(answer)이 천천히 타이핑됨 */
   const answerChars = Array.from(beat.answer ?? "");
   const answerShown = Math.min(answerChars.length, Math.floor(elapsed * T.tutorial.introAnswerCharsPerSecond));
@@ -278,7 +308,7 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
   useEffect(() => {
     if (!VOICE_ENABLED || !started || !soundOn) { setSpeechDone(true); stopVoice(); return; } /* [수정 김홍경 12/09] TTS 끔 스위치 */
     setSpeechDone(false);
-    const cancel = speak(beat.answer ?? beat.text, voiceOf(beat), T.audio.voiceVolume, () => setSpeechDone(true));
+    const cancel = speak(beat.answer ?? plainText, voiceOf(beat), T.audio.voiceVolume, () => setSpeechDone(true));
     return cancel;
   }, [started, index, soundOn]);
   /* [추가 김홍경 12/09] 반박이 한 글자씩 입력될 때 키보드 소리, 다 치면 전송 소리 */
@@ -344,9 +374,10 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
       </div>
 
       <div className="vn-dialog">
-        <p aria-label={beat.text}>
+        <p aria-label={plainText}>
           {speaker && <b>【{speaker}】</b>}
-          <span>{chars.slice(0, shownCount).join("")}</span><span className="vn-ghost">{chars.slice(shownCount).join("")}</span>
+          {beat.kind === "answer" && <em className="vn-tip">{Text.intro.tip}</em>}{/* [추가 김홍경 12/12] 타자 방법 안내 배지 */}
+          <MarkedText segs={segs} shown={shownCount} />
           {done && <i className="vn-next">▼</i>}
         </p>
       </div>

@@ -66,6 +66,7 @@
     "skip": "건너뛰기 · ESC",
     "me": "나",
     "hint": "Enter · 클릭으로 넘기기",
+    "tip": "HOW TO",
     "start": "▶ 클릭하거나 Enter를 누르면 시작해요",
     "startSub": "효과음이 나와요 · ESC로 건너뛰기",
     "beats": [
@@ -73,13 +74,13 @@
       { "kind": "narration", "name": "나", "text": "왜 그때 그렇게 말하지 못했지... 후회되네..." },
       { "kind": "rewind", "text": "…만약 그 순간으로 다시 돌아간다면?" },
       { "kind": "taunt", "character": "office", "name": "영식 · 회사 동기", "face": "SMIRK", "text": "너 조사한 자료 다끝났지? 나한테 넘겨줘!!내가 부장님한테 보고할게^^" },
-      { "kind": "answer", "character": "office", "name": "나", "face": "SMIRK", "text": "할 말은 목표 문장으로 나온다. 그대로 타이핑해서 받아치자!", "answer": "내가 조사하고 니가 보고하면 내이름은 어디 들어가는데?" },
+      { "kind": "answer", "character": "office", "name": "나", "face": "SMIRK", "text": "할 말은 **목표 문장**으로 나온다. **그대로 타이핑**해서 받아치자!", "answer": "내가 조사하고 니가 보고하면 내이름은 어디 들어가는데?" },
       { "kind": "taunt", "character": "office", "name": "영식 · 회사 동기", "face": "FLUSTERED", "text": "아… 그, 그렇지. 네 이름도 같이 넣을게." },
       { "kind": "taunt", "character": "team", "name": "영호 · 팀플 팀원", "face": "ANNOYED", "text": "저는 잘 모르겠어서 그냥 시키는 거 할게요." },
-      { "kind": "answer", "character": "team", "name": "나", "face": "ANNOYED", "text": "띄어쓰기까지 똑같이 치고, Enter로 전송!", "answer": "그럼 일단 뭘 할 수 있는지부터 생각해보세요." },
+      { "kind": "answer", "character": "team", "name": "나", "face": "ANNOYED", "text": "**띄어쓰기까지 똑같이** 치고, [Enter]로 전송!", "answer": "그럼 일단 뭘 할 수 있는지부터 생각해보세요." },
       { "kind": "taunt", "character": "team", "name": "영호 · 팀플 팀원", "face": "FLUSTERED", "text": "어… 그럼 자료 조사는 제가 해 볼게요." },
       { "kind": "taunt", "character": "shop", "name": "영철 · 중년 남성 손님", "face": "ANGRY", "text": "아가씨, 커피 한 잔 뽑는 데 뭐 이렇게 오래 걸려? 지금 커피 농사짓고 있어?" },
-      { "kind": "answer", "character": "shop", "name": "나", "face": "ANGRY", "text": "시간이 다 타기 전에! 정확하게 칠수록 상대 멘탈이 깎인다.", "answer": "그럼 좀 일찍 오지 그랬어요." },
+      { "kind": "answer", "character": "shop", "name": "나", "face": "ANGRY", "text": "**시간이 다 타기 전에!** 정확하게 칠수록 **상대 멘탈**이 깎인다.", "answer": "그럼 좀 일찍 오지 그랬어요." },
       { "kind": "taunt", "character": "shop", "name": "영철 · 중년 남성 손님", "face": "FLUSTERED", "text": "…허, 거참. 알았어, 기다릴게." },
       { "kind": "ending", "name": "나", "text": "하.. 속이 다 후련하네ㅎㅎ 앞으로도 웃으면서 끝까지 말해야지^^" }
     ]
