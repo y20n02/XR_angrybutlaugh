@@ -13,8 +13,10 @@ function PlayerBack({ kind, gender }: { kind: string; gender?: "f" | "m" | null 
   /* 주인공을 골랐으면 그 주인공의 뒷모습 그림을 씀 */
   let picked = gender;
   if (picked === undefined) { try { picked = localStorage.getItem("time-to-get-mad-player-v1") as "f" | "m" | null; } catch { picked = null; } }
-  const art = picked ? (Assets as any).players?.[picked]?.back : null;
-  if (art) return <div className="player-back has-art" aria-hidden="true"><img src={art} alt="" draggable={false} /></div>;
+  /* [수정 hyerinci 12/12] 뒷모습 상반신(backBust)이 있으면 그걸 확대 없이, 없으면 전신 뒷모습(back)을 확대 */
+  const bust = picked ? (Assets as any).players?.[picked]?.backBust : null;
+  const art = bust ?? (picked ? (Assets as any).players?.[picked]?.back : null);
+  if (art) return <div className={`player-back has-art${bust ? " has-bust" : ""}`} aria-hidden="true"><img src={art} alt="" draggable={false} /></div>;
   return (
     <div className="player-back" aria-hidden="true">
       <svg viewBox="0 0 400 720" xmlns="http://www.w3.org/2000/svg">

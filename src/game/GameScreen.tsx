@@ -12,6 +12,7 @@ import TutorialScreen from "./TutorialScreen";
 import CalmRace, { raceProgress, raceSeconds } from "./CalmRace"; /* [추가 김홍경 11/17] 분노 조절 → 진정 레이스 */
 import BriefingScreen from "./BriefingScreen";
 import TitleScreen from "./TitleScreen";
+import BeamClash from "./BeamClash";
 import MapScreen, { MapCloseup } from "./MapScreen";
 import "./play-theme.css";
 import { opponentName, setPlayerGender } from "./maps";
@@ -64,12 +65,28 @@ const T = DebugPanel.define({
     calmRaceCpmNormal: { value: 115, min: 30, max: 250, step: 5, label: "진정 레이스 상대 속도 (분당 글자, 중)" },
     calmRaceCpmHard: { value: 150, min: 30, max: 250, step: 5, label: "진정 레이스 상대 속도 (분당 글자, 상)" },
     /* [수정 김홍경 11/03] 기싸움 난이도별 목표 연타 수·제한 시간 (하 → 중 → 상으로 갈수록 어려움) */
-    stareGoal: { value: 20, min: 8, max: 40, step: 1, label: "기싸움 성공 연타 수 (하)" },
-    stareGoalNormal: { value: 24, min: 8, max: 45, step: 1, label: "기싸움 성공 연타 수 (중)" },
-    stareGoalHard: { value: 26, min: 8, max: 50, step: 1, label: "기싸움 성공 연타 수 (상)" },
-    stareSeconds: { value: 5, min: 3, max: 10, step: 0.5, label: "기싸움 제한 시간 (초, 하)" },
-    stareSecondsNormal: { value: 4.5, min: 2, max: 10, step: 0.5, label: "기싸움 제한 시간 (초, 중)" },
-    stareSecondsHard: { value: 4, min: 2, max: 10, step: 0.5, label: "기싸움 제한 시간 (초, 상)" },
+    /* [수정 hyerinci 12/12] 기싸움 → '눈빛 줄다리기': Space 연타로 부딪히는 지점(0~100, 시작 50)을 상대 쪽(100)으로 밈.
+       상대가 미는 힘(초당) = 기본 힘 × (1 + stareBand × (위치−50)/50)   ← 내가 앞설수록 더 버팀
+                            + stareWave × 파도(0~1, stareWavePeriod초 주기) ← 힘을 줬다 뺐다
+                            + '기합!' 중이면 stareSurge                        ← 평균 stareSurgeEvery초마다 0.5초
+       마지막 stareFinale초는 '막판!': 파도가 빨라지고(주기 ×0.55) stareFinaleBoost배 세짐
+       → 5초 동안 앞서다 밀리다를 반복하다 막판에 갈림 (이길 확률 약 80%: 하 1초 6번, 중 7번, 상 8번 연타) */
+    /* [수정 김홍경 12/12] 연타 난이도를 조금 쉽게: 한 번에 미는 양 6 → 7
+       (이길 확률 약 85~95%에 필요한 연타: 하 1초 6 → 5번, 중 7 → 6번, 상 8 → 7번) */
+    stareTapPush: { value: 7, min: 2, max: 15, step: 0.5, label: "기싸움 Space 한 번에 미는 양" },
+    stareOpp: { value: 16, min: 0, max: 80, step: 1, label: "기싸움 상대 기본 힘 (초당, 하)" },
+    stareOppNormal: { value: 22, min: 0, max: 80, step: 1, label: "기싸움 상대 기본 힘 (초당, 중)" },
+    stareOppHard: { value: 27, min: 0, max: 80, step: 1, label: "기싸움 상대 기본 힘 (초당, 상)" },
+    stareBand: { value: 0.9, min: 0, max: 2, step: 0.1, label: "기싸움 앞설수록 상대가 더 버티는 정도" },
+    stareWave: { value: 22, min: 0, max: 60, step: 1, label: "기싸움 상대 힘 파도 크기 (초당)" },
+    stareWavePeriod: { value: 1.1, min: 0.5, max: 4, step: 0.1, label: "기싸움 상대 힘 파도 주기 (초)" },
+    stareSurge: { value: 32, min: 0, max: 80, step: 1, label: "기싸움 '기합!' 동안 추가로 미는 힘 (초당)" },
+    stareSurgeEvery: { value: 1.6, min: 0.8, max: 6, step: 0.1, label: "기싸움 '기합!' 평균 간격 (초)" },
+    stareFinale: { value: 2, min: 0, max: 5, step: 0.5, label: "기싸움 '막판!' 시간 (마지막 초)" },
+    stareFinaleBoost: { value: 1.5, min: 1, max: 3, step: 0.1, label: "기싸움 '막판!' 상대 파도 세기 배수" },
+    stareSeconds: { value: 5, min: 3, max: 15, step: 0.5, label: "기싸움 제한 시간 (초, 하)" },
+    stareSecondsNormal: { value: 5, min: 2, max: 15, step: 0.5, label: "기싸움 제한 시간 (초, 중)" },
+    stareSecondsHard: { value: 5, min: 2, max: 15, step: 0.5, label: "기싸움 제한 시간 (초, 상)" },
     /* [수정 김홍경 11/17] 피버가 문장 → 어절 단위로 바뀌면서 더 빨리 떨어지게 함 (12 → 26, 추가 시간 3초 → 0초)
        중(숙련) 기준 어절 1개 낙하 약 3.5초, 하는 ×0.78, 상은 ×1.2 속도 */
     feverSpeed: { value: 26, min: 5, max: 60, step: 1, label: "피버 어절 낙하 속도 (높을수록 어려움)" },
@@ -101,7 +118,7 @@ const T = DebugPanel.define({
     typos: { value: 3, min: 0, max: 8, step: 1, label: "튜토리얼 허용 오타 수" },
     startAnger: { value: 30, min: 0, max: 60, step: 1, label: "튜토리얼 시작 분노" },
     calmRaceCpm: { value: 45, min: 15, max: 200, step: 5, label: "튜토리얼 진정 레이스 상대 속도 (분당 글자)" }, /* [수정 김홍경 11/17] */
-    stareGoal: { value: 8, min: 3, max: 30, step: 1, label: "튜토리얼 기싸움 연타 수" },
+    stareOpp: { value: 12, min: 0, max: 60, step: 1, label: "튜토리얼 기싸움 상대가 미는 힘 (초당)" }, /* [수정 hyerinci 12/12] 눈빛 줄다리기 연습 */
     /* [수정 김홍경 11/17] 튜토리얼 피버도 어절 단위 → 낙하 시간 15초 → 6초 */
     feverFallSeconds: { value: 7.3, min: 2, max: 30, step: 0.1, /* [수정 김홍경 12/12] 본 게임과 같이 1.3초 늘림 (6 → 7.3) */ label: "튜토리얼 피버 어절 낙하 시간 (초)" },
   },
@@ -164,10 +181,10 @@ const T = DebugPanel.define({
 });
 
 /* [수정 김홍경 11/03] 난이도(0=하, 1=중, 2=상)별 기싸움 목표 연타 수·제한 시간 */
-const stareGoalFor = (level: number) => level === 0 ? T.minigame.stareGoal : level === 1 ? T.minigame.stareGoalNormal : T.minigame.stareGoalHard;
 /* [추가 김홍경 11/17] 진정 레이스: 난이도별 상대 속도, 이번에 칠 문장(라운드마다 바뀜) */
 const calmCpmFor = (level: number) => level === 0 ? T.minigame.calmRaceCpm : level === 1 ? T.minigame.calmRaceCpmNormal : T.minigame.calmRaceCpmHard;
 const calmSentenceFor = (completed: number, level: number) => { const list: string[] = Text.ui.calmSentences; return list[(completed + level * 2) % list.length]; };
+const stareOppFor = (level: number) => level === 0 ? T.minigame.stareOpp : level === 1 ? T.minigame.stareOppNormal : T.minigame.stareOppHard;
 const stareSecondsFor = (level: number) => level === 0 ? T.minigame.stareSeconds : level === 1 ? T.minigame.stareSecondsNormal : T.minigame.stareSecondsHard;
 const INTERNAL = { storageKey: "time-to-get-mad-save-v1", secondsPerMinute: 60, millisecondsPerSecond: 1000, typingUnit: 5, frameClampSeconds: 0.05, renderThrottleMs: 80, percentMax: 100, feverStartY: -14 };
 /* [추가 김홍경 11/17] 게임 화면 기준 해상도 (game.css의 .screen-frame 크기와 같아야 함) */
@@ -204,7 +221,8 @@ type Session = {
   calmPosition: number;
   calmDirection: number;
   stareRemaining: number;
-  stareGauge: number;
+  stareGauge: number; /* 눈빛 줄다리기 위치 0~100 (50 = 가운데, 100 = 승리) */
+  stareSurgeAt: number; /* 상대 '기합!' 순간 (performance.now) */
   feverIndex: number;
   feverY: number;
   feverHits: number;
@@ -295,15 +313,29 @@ function getDeadline(session: Session) {
   return session.mode === "fever" ? feverWordsOf(session)[session.feverIndex] ?? "" : "";
 }
 
+const FACE_FALLBACK: Record<string, string> = { surprised: "flustered", annoyed: "smirk", smile: "normal" };
+
 function Portrait({ kind, face, small = false, level = 0 }: { kind: string; face: Face; small?: boolean; level?: number }) {
-  /* 레벨별 그림(office-1 등)이 assets.json에 있으면 그걸, 없으면 상황 기본 그림(office)을 씀 */
-  const artUrl = (Assets as any).characters[`${kind}-${level}`]?.url ?? (Assets as any).characters[kind]?.url;
-  const [imageFailed, setImageFailed] = useState(false);
-  const showArt = Boolean(artUrl) && !imageFailed;
+  /* [수정 hyerinci 12/12] 그림 고르는 순서 (assets.json의 characters["office-0"] 등):
+     ① faces[표정] 상반신 표정 그림 → ② bust 상반신 그림 → ③ url 전신 그림 → ④ 상황 기본 그림(office)
+     표정 그림이 없는 표정은 비슷한 표정으로 대신함 (surprised→flustered, annoyed→smirk, smile→normal).
+     상반신 그림(①②)이면 has-bust 클래스로 확대 없이 그대로 보여 줌 */
+  const entry = (Assets as any).characters[`${kind}-${level}`];
+  const faceKey = face.toLowerCase();
+  const faceUrl = entry?.faces?.[faceKey] ?? entry?.faces?.[FACE_FALLBACK[faceKey] ?? ""];
+  const candidates: { url: string; bust: boolean }[] = [
+    ...(faceUrl ? [{ url: faceUrl, bust: true }] : []),
+    ...(entry?.bust ? [{ url: entry.bust, bust: true }] : []),
+    ...(entry?.url ? [{ url: entry.url, bust: false }] : []),
+    ...((Assets as any).characters[kind]?.url ? [{ url: (Assets as any).characters[kind].url, bust: false }] : []),
+  ];
+  const [failed, setFailed] = useState<string[]>([]);
+  const art = candidates.find((c) => !failed.includes(c.url));
+  const showArt = Boolean(art);
   return (
-    <div className={`portrait ${kind} lv-${level} ${showArt ? "has-art" : ""} ${small ? "portrait-small" : ""} face-${face.toLowerCase()}`} aria-label={`${Text.ui.opponent} ${Text.ui.moodNames[face]}`}>
+    <div className={`portrait ${kind} lv-${level} ${showArt ? "has-art" : ""} ${art?.bust ? "has-bust" : ""} ${small ? "portrait-small" : ""} face-${faceKey}`} aria-label={`${Text.ui.opponent} ${Text.ui.moodNames[face]}`}>
       <div className="portrait-shadow" />
-      {showArt ? <img className="portrait-art" src={artUrl} alt="" onError={() => setImageFailed(true)} /> : <>
+      {art ? <img className="portrait-art" src={art.url} alt="" onError={() => setFailed((old) => [...old, art.url])} /> : <>
         <div className="character-body"><i className="neck" /><i className="shirt" /><i className="lapel left" /><i className="lapel right" /></div>
         <div className="character-head">
           <i className="ear left" /><i className="ear right" /><i className="hair-back" /><i className="face-shape" />
@@ -342,6 +374,9 @@ function GameScreen() {
   const [briefingLevel, setBriefingLevel] = useState(0);
   const introFrameRef = useRef<((dt: number) => void) | null>(null);
   const [ending, setEnding] = useState<Ending>("over");
+  /* [추가 김홍경 12/12] STAGE CLEAR 화면 선택 (0 = 맵으로, 1 = 타이틀로): 방향키로 고르고 Space로 결정 */
+  const [winChoice, setWinChoice] = useState(0);
+  useEffect(() => { if (screen === "ending" && ending === "win") setWinChoice(0); }, [screen, ending]);
   /* 마지막으로 있던 맵을 기억 → 다시 켜도 타이틀 배경과 시작 맵이 그 맵 */
   const [selectedScenario, setSelectedScenario] = useState<ScenarioId>(() => {
     try { const stored = localStorage.getItem(LAST_MAP_KEY); return SCENARIO_IDS.includes(stored as ScenarioId) ? stored as ScenarioId : "office"; } catch { return "office"; }
@@ -420,7 +455,31 @@ function GameScreen() {
             lastPaint = now;
             const step = accumulatedDt;
             accumulatedDt = 0;
-            setSession((old) => old?.mode === "stare" ? { ...old, stareRemaining: Math.max(0, old.stareRemaining - step) } : old);
+            /* [수정 hyerinci 12/12] 상대 힘: 기본 × 버티기 + 파도 + 기합 (설정값 설명은 위 minigame 참고) */
+            const surgeStart = Math.random() < step / T.minigame.stareSurgeEvery && now - current.stareSurgeAt > 900;
+            setSession((old) => {
+              if (old?.mode !== "stare") return old;
+              const total = stareSecondsFor(old.level);
+              const elapsed = total - old.stareRemaining;
+              const finaleFrom = total - T.minigame.stareFinale;
+              const finale = elapsed > finaleFrom;
+              /* 막판에는 파도가 빨라지므로 파도 위치(phase)를 구간별로 더함 */
+              const phase = Math.min(elapsed, finaleFrom) / T.minigame.stareWavePeriod + Math.max(0, elapsed - finaleFrom) / (T.minigame.stareWavePeriod * 0.55);
+              const surging = surgeStart || now - old.stareSurgeAt < 500;
+              const force = stareOppFor(old.level) * (1 + T.minigame.stareBand * (old.stareGauge - 50) / 50)
+                + (finale ? T.minigame.stareFinaleBoost : 1) * T.minigame.stareWave * Math.max(0, Math.sin(2 * Math.PI * phase))
+                + (surging ? T.minigame.stareSurge : 0);
+              return {
+                ...old,
+                stareRemaining: Math.max(0, old.stareRemaining - step),
+                stareGauge: Math.max(0, old.stareGauge - Math.max(0, force) * step),
+                stareSurgeAt: surgeStart ? now : old.stareSurgeAt,
+              };
+            });
+            if (surgeStart) playToneRef.current(150, 0.12);
+            /* 막판에는 1초마다 째깍 */
+            const before = current.stareRemaining, after = before - step;
+            if (before <= T.minigame.stareFinale + 0.01 && Math.ceil(after) < Math.ceil(before) && after > 0) playToneRef.current(980, 0.05);
           }
         } else if (current.mode === "fever" && !current.waiting) {
           accumulatedDt = 0;
@@ -491,7 +550,7 @@ function GameScreen() {
       scenario: id, level, mode: "typing", roundIndex: 0, completed: 0, input: "", remaining: limitFor(level),
       anger: 0, social: T.advanced.socialMax, mental: T.advanced.mentalMax, curses: 0, feedback: "", face: "NORMAL", reactionKind: "round",
       calmConsumed: false, stareDone: false, feverDone: false, calmPosition: 0, calmDirection: 1,
-      stareRemaining: stareSecondsFor(level), stareGauge: 0, feverIndex: 0, feverY: -14,
+      stareRemaining: stareSecondsFor(level), stareGauge: 50, stareSurgeAt: 0, feverIndex: 0, feverY: -14,
       feverHits: 0, combo: 0, feverWon: false, stareWon: false, misses: [], typedChars: 0, matchingChars: 0,
       targetChars: 0, typingMilliseconds: 0, inputStarted: now, blanketIndex: 0, waiting: true,
     });
@@ -526,7 +585,7 @@ function GameScreen() {
   };
 
   const beginStare = (next: Session) => {
-    setSession({ ...next, mode: "stare", stareDone: true, stareRemaining: stareSecondsFor(next.level), stareGauge: 0, face: "ANGRY", feedback: "", waiting: true });
+    setSession({ ...next, mode: "stare", stareDone: true, stareRemaining: stareSecondsFor(next.level), stareGauge: 50, stareSurgeAt: 0, face: "ANGRY", feedback: "", waiting: true });
     playTone(190, 0.22);
   };
 
@@ -587,7 +646,7 @@ function GameScreen() {
   const startWaiting = () => {
     const s = sessionRef.current;
     if (!s || !s.waiting) return;
-    setSession({ ...s, waiting: false, remaining: s.mode === "typing" ? limitFor(s.level) : s.remaining, stareRemaining: s.mode === "stare" ? stareSecondsFor(s.level) : s.stareRemaining, inputStarted: performance.now(), feedback: "" });
+    setSession({ ...s, waiting: false, remaining: s.mode === "typing" ? limitFor(s.level) : s.remaining, stareRemaining: s.mode === "stare" ? stareSecondsFor(s.level) : s.stareRemaining, stareGauge: s.mode === "stare" ? 50 : s.stareGauge, inputStarted: performance.now(), feedback: "" });
     setTypedTarget("");
     playTone(620, 0.08);
   };
@@ -649,11 +708,13 @@ function GameScreen() {
     if (screen === "play" && session?.mode === "fever" && session.feverY >= T.advanced.feverLine) handleFeverMiss();
   }, [screen, session?.mode, session?.feverY, handleFeverMiss]);
   useEffect(() => {
-    if (screen === "play" && session?.mode === "stare" && session.stareRemaining <= 0) {
+    /* [수정 hyerinci 12/12] 내 쪽 끝(0)까지 밀리면 바로 패배, 시간이 끝나면 가운데(50)보다 앞서 있으면 승리 */
+    if (screen === "play" && session?.mode === "stare" && !session.waiting && (session.stareGauge <= 0 || session.stareRemaining <= 0)) {
+      if (session.stareGauge > 50) { winStare(session); return; }
       const next = { ...session, anger: Math.min(T.advanced.angerMax, session.anger + T.advanced.angerStareMiss), face: "SMIRK" as Face, stareWon: false };
       if (!clearResult(next)) startReaction(next, Text.ui.stareFail, "SMIRK", "event");
     }
-  }, [screen, session?.mode, session?.stareRemaining]);
+  }, [screen, session?.mode, session?.stareRemaining, session?.stareGauge]);
   useEffect(() => {
     if (screen === "ending" && ending === "blanket" && blanketRemaining <= 0) {
       setBlanketFeedback(Text.ui.blanketTimeout);
@@ -731,13 +792,16 @@ function GameScreen() {
     }
   };
 
+  /* [수정 hyerinci 12/12] 눈빛 줄다리기: Space 한 번에 stareTapPush만큼 상대 쪽으로 밀고, 100에 닿으면 승리 */
+  const winStare = (s: Session) => {
+    const next = { ...s, mode: "reaction" as Mode, stareGauge: Math.max(s.stareGauge, 50), mental: Math.max(0, s.mental - T.advanced.mentalStareWin), face: "SURPRISED" as Face, stareWon: true, feedback: Text.ui.stareSuccess, reactionKind: "event" as const };
+    setSession(next); playTone(820, 0.12);
+  };
   const tapStare = () => {
     if (!session || session.mode !== "stare" || session.waiting) return;
-    const gauge = session.stareGauge + 1;
-    if (gauge >= stareGoalFor(session.level)) {
-      const next = { ...session, mode: "reaction" as Mode, stareGauge: gauge, mental: Math.max(0, session.mental - T.advanced.mentalStareWin), face: "SURPRISED" as Face, stareWon: true, feedback: Text.ui.stareSuccess, reactionKind: "event" as const };
-      setSession(next); playTone(820, 0.12);
-    } else setSession({ ...session, stareGauge: gauge });
+    const gauge = Math.min(100, session.stareGauge + T.minigame.stareTapPush);
+    if (gauge >= 100) winStare({ ...session, stareGauge: 100 });
+    else { setSession({ ...session, stareGauge: gauge }); playTone(320 + gauge * 4, 0.03); }
   };
 
   useEffect(() => {
@@ -745,6 +809,11 @@ function GameScreen() {
       if (event.code === "Escape" && screenRef.current === "play") { setScreen("map"); return; }
       /* [수정 김홍경 11/17] 게임 오버 이후 화면도 Enter로 진행: 게임 오버 → 다음 → 이불킥 복기 시작 / 복기 끝 → 다시 도전
          - 꾹 누른 반복 입력, 한글 조합 중 Enter, 입력창에서 이미 처리한 Enter(복기 문장 전송)는 무시 */
+      /* [추가 김홍경 12/12] STAGE CLEAR: ←→↑↓로 '맵으로'/'타이틀로' 고르고 Space로 결정 */
+      if (screenRef.current === "ending" && endingRef.current === "win" && !event.isComposing) {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); setWinChoice((old) => 1 - old); playTone(440, 0.05); return; }
+        if (event.code === "Space" && !event.repeat) { event.preventDefault(); playTone(760, 0.1); setScreen(winChoice === 0 ? "map" : "title"); return; }
+      }
       const enterKey = event.key === "Enter" || event.code === "NumpadEnter";
       if (enterKey && !event.repeat && !event.isComposing && !event.defaultPrevented && screenRef.current === "ending") {
         const current = sessionRef.current;
@@ -921,9 +990,13 @@ function GameScreen() {
             <p className="inline-feedback">{session.feedback}</p>
           </div></div>; })()}
 
-          {session.mode === "stare" && <div className="minigame-shade stare-overlay"><div className="stare-backdrop">{Text.ui.stareBackdrop}</div><div className="stare-portrait"><Portrait key={`${character}-${session.level}`} kind={character} level={session.level} face="ANGRY" /></div><PlayerBack kind={character} gender={playerGender} /><div className="minigame-card stare-card pixel-panel">
-            <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p>{Text.ui.stareHelp.replace("{seconds}", String(stareSecondsFor(session.level))).replace("{goal}", String(stareGoalFor(session.level)))}</p><div className="stare-meter"><i style={{ width: `${Math.min(100, session.stareGauge / stareGoalFor(session.level) * 100)}%` }} /></div>
-            <div className="stare-meta"><span>{Text.ui.stareMeter}</span><b>{session.stareGauge} / {stareGoalFor(session.level)}</b><strong>{session.stareRemaining.toFixed(1)}″</strong></div>
+          {session.mode === "stare" && <div className={`minigame-shade stare-overlay${!session.waiting && session.stareRemaining <= T.minigame.stareFinale ? " finale" : ""}`}><div className="stare-backdrop">{Text.ui.stareBackdrop}</div><div className="stare-portrait"><Portrait key={`${character}-${session.level}`} kind={character} level={session.level} face="ANGRY" /></div><PlayerBack kind={character} gender={playerGender} />
+            {/* [수정 hyerinci 12/12] 상대 얼굴과 내 머리 사이를 가로지르는 눈빛 줄다리기 */}
+            <BeamClash big position={session.stareGauge} surge={performance.now() - session.stareSurgeAt < 600} />
+            {!session.waiting && <div className="stare-count" aria-hidden="true"><b key={Math.ceil(session.stareRemaining)}>{Math.max(0, Math.ceil(session.stareRemaining))}</b>{session.stareRemaining <= T.minigame.stareFinale && <i>{Text.ui.stareFinale}</i>}</div>}<div className="minigame-card stare-card pixel-panel">
+            <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p>{Text.ui.stareHelp.replace("{seconds}", String(stareSecondsFor(session.level)))}</p>
+            {/* [수정 hyerinci 12/12] 연타 게이지 → 눈빛 줄다리기 */}
+            <div className="stare-meta"><span>{Text.ui.stareMeter}</span><strong>{session.stareRemaining.toFixed(1)}″</strong></div>
             {/* [수정 김홍경 11/03] 기싸움도 시작 버튼을 눌러야 5초가 흐름 */}
             {session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <button className="action-button" onClick={tapStare}>{Text.ui.stareAction}</button>}
           </div></div>}
@@ -957,7 +1030,9 @@ function GameScreen() {
             <p className="eyebrow">{Text.ui.goodBye}</p><h1>{Text.ui.clearTitle}</h1><h2>「{Text.ui.clearSub}」</h2><p className="ending-quote">{Text.ui.happyLine}</p>
             <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageWpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
             {session.level === 2 && <div className="certificate-toast">✦ {Text.ui.certificate} — {(Text.scenarios as any)[session.scenario].certificate}</div>}
-            <p className="final-line">{Text.ui.finalLine}</p><div className="ending-actions"><button className="action-button" onClick={() => setScreen("map")}>{Text.ui.toMap}</button><button className="text-button" onClick={() => setScreen("title")}>{Text.ui.toTitle}</button></div>
+            <p className="final-line">{Text.ui.finalLine}</p><div className="ending-actions win-choice">{/* [수정 김홍경 12/12] 고른 쪽이 버튼 모양 + ▶ 로 바뀜 */}
+              {[{ label: Text.ui.toMap, to: "map" as Screen }, { label: Text.ui.toTitle, to: "title" as Screen }].map((item, index) => <button key={item.to} className={winChoice === index ? "action-button is-chosen" : "text-button"} onMouseEnter={() => setWinChoice(index)} onClick={() => setScreen(item.to)}>{winChoice === index && "▶ "}{item.label}</button>)}
+            </div><p className="win-choice-hint">{Text.ui.winChoiceHint}</p>
           </div>}
           {ending === "over" && <div className="ending-content over-content pixel-panel"><p className="eyebrow">{Text.ui.overKicker}</p><h1>{Text.ui.overline}</h1><h2>「{Text.ui.overSub}」</h2><p className="over-reason">{session.curses >= T.advanced.curseLimit ? Text.ui.curseCount.replace("{count}", String(session.curses)) : session.anger >= T.advanced.angerMax ? Text.ui.anger : Text.ui.social}</p><button className="action-button" onClick={beginBlanket}>{Text.ui.next} <b>↵</b></button>{/* [수정 김홍경 11/17] Enter로 진행 표시 ▶ → ↵ */}</div>}
           {ending === "night" && <div className="night-narrative"><p>{Text.ui.badIntro}</p><h2>「{Text.ui.nightThought}」</h2><button className="action-button" onClick={startBlanketGame}>{Text.ui.blanketTitle} <b>↵</b></button></div>}
