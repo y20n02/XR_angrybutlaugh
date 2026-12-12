@@ -172,12 +172,12 @@ button:focus-visible, input:focus-visible { outline-color: var(--ui-gold); }
    [수정 김홍경 11/25] 대본 v2에서 커플이 카페 하 → 카페 상으로 옮겨져 lv-0 → lv-2 */
 .play-scene .stage-character .portrait.shop.lv-2:not(.portrait-small).has-art .portrait-art,
 .stare-overlay .stare-portrait .portrait.shop.lv-2.has-art .portrait-art { inset: -9% auto auto -60%; width: 220%; height: 220%; }
-.briefing-portrait .portrait.shop.lv-2.has-art .portrait-art { inset: -8% auto auto -55%; width: 210%; height: 210%; }
 .vn-portrait .portrait.shop.lv-2.has-art .portrait-art { top: -6%; height: 290%; }
 
 /* 상대 소개: 인물을 왼쪽 창이 꽉 차게 아주 크게 (얼굴~가슴) */
 .briefing-portrait { inset: 0; }
 .briefing-portrait .portrait { position: absolute; inset: 0; }
 .briefing-portrait .has-art .portrait-art { inset: -26% auto auto -195%; width: 490%; height: 490%; max-width: none; object-position: center top; }
-.briefing-portrait .portrait.shop.lv-0.has-art .portrait-art { inset: -16% auto auto -105%; width: 310%; height: 310%; }
+/* 진상 커플(카페 상 · lv-2)은 두 사람이라 덜 확대 */
+.briefing-portrait .portrait.shop.lv-2.has-art .portrait-art { inset: -16% auto auto -105%; width: 310%; height: 310%; }
 
