@@ -70,7 +70,7 @@ function FillingMedal({ kind, from, to, size }: { kind: MedalKind; from: number;
   );
 }
 
-export default function WinFlow({ reward, children, onTone, onExit }: { reward: Reward; children: ReactNode; onTone: (frequency: number, duration?: number) => void; onExit: (to: "map" | "title") => void }) {
+export default function WinFlow({ reward, children, onTone, onExit, onImpact }: { reward: Reward; children: ReactNode; onTone: (frequency: number, duration?: number) => void; onExit: (to: "map" | "title") => void; onImpact?: (seconds: number) => void /* [추가 12/12] 도장·팡파레 동안 배경음악을 잠깐 줄임 */ }) {
   const [step, setStep] = useState<Step>("clear");
   const [ready, setReady] = useState(false);
   const [choice, setChoice] = useState(0);
@@ -87,11 +87,13 @@ export default function WinFlow({ reward, children, onTone, onExit }: { reward: 
     at(READY_MS[step], () => setReady(true));
     if (step === "progress") { at(450, () => onTone(990, 0.08)); at(600, () => onTone(1320, 0.12)); }
     if (step === "stamp") {
+      onImpact?.(1.8);
       at(330, () => { onTone(70, 0.45); onTone(110, 0.3); onTone(1760, 0.05); }); /* 쾅! */
       at(640, () => onTone(1320, 0.08));                                         /* 훈장 착 */
       at(1000, () => onTone(880, 0.1)); at(1110, () => onTone(1175, 0.1)); at(1220, () => onTone(1568, 0.28));
     }
     if (step === "master") {
+      onImpact?.(3.4);
       FANFARE.forEach(([ms, frequency, duration]) => at(ms, () => onTone(frequency, duration)));
       [1900, 2250, 2600, 2950].forEach((ms, index) => at(ms, () => onTone(1500 + index * 180, 0.04))); /* 폭죽 펑 */
     }

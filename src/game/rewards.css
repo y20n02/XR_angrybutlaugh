@@ -167,3 +167,17 @@
   .stamp-flash, .confetti, .firework { display: none; }
   .stamp-rays { opacity: 1; }
 }
+
+/* [추가 12/12] 클리어 결과·컬렉션 진척도·HOW TO PLAY 화면 배경: 보라색 픽셀 땡땡이 무늬가 대각선으로 천천히 흐름 + 가장자리는 어둡게 */
+.ending-scene.ending-win, .menu-scene.howto-scene {
+  background-color: #14122e;
+  background-image:
+    radial-gradient(ellipse at 50% 46%, #14122e00 0 38%, #0a0918b8 95%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' shape-rendering='crispEdges'%3E%3Crect x='3' y='3' width='6' height='6' fill='%233b3380'/%3E%3Crect x='23' y='23' width='6' height='6' fill='%233b3380'/%3E%3Crect x='3' y='3' width='2' height='2' fill='%23574bb0'/%3E%3Crect x='23' y='23' width='2' height='2' fill='%23574bb0'/%3E%3Crect x='25' y='6' width='2' height='2' fill='%23ff8ac4' fill-opacity='0.55'/%3E%3Crect x='6' y='26' width='2' height='2' fill='%23ffd84a' fill-opacity='0.45'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 40px 40px;
+  animation: win-bg-drift 6s linear infinite;
+}
+@keyframes win-bg-drift { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 40px 40px; } }
+@media (prefers-reduced-motion: reduce) { .ending-scene.ending-win, .menu-scene.howto-scene { animation: none; } }
+/* HOW TO PLAY는 가운데 좁은 칸이라 양옆이 비어 보였음 → 화면 전체로 넓힘 (설명 판 크기는 그대로 가운데) */
+.menu-scene.howto-scene { max-width: none; }

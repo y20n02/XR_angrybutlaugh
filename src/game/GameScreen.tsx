@@ -20,6 +20,8 @@ import type { Reward } from "./WinFlow";
 import { Medal } from "./Medal";
 import { EnterKey, EscKey, KeyIcon, KeyText, SoundIcon, SpaceKey } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 import "./play-theme.css";
+import { music } from "./music/chiptune"; /* [추가 12/12] 8비트 배경음악·효과음 */
+import type { TrackId } from "./music/chiptune";
 import { opponentName, setPlayerGender } from "./maps";
 import type { Gender } from "./maps";
 import PlayerSelect from "./PlayerSelect";
@@ -133,6 +135,7 @@ const T = DebugPanel.define({
     _label: "효과음",
     volume: { value: 0.22, min: 0, max: 0.6, step: 0.01, label: "효과음 음량" },
     voiceVolume: { value: 0.9, min: 0, max: 1, step: 0.05, label: "음성(TTS) 음량, 0이면 끔" }, /* [추가 김홍경 12/09] */
+    musicVolume: { value: 0.35, min: 0, max: 1, step: 0.05, label: "배경음악 음량, 0이면 끔" }, /* [추가 12/12] */
   },
   advanced: {
     _label: "세부 밸런스",
@@ -597,10 +600,14 @@ function GameScreen() {
     if (!roundVoicePath || !soundOn || voiceVolume <= 0) return;
     const voice = new Audio(import.meta.env.BASE_URL + roundVoicePath);
     voice.volume = voiceVolume;
+    /* [추가 12/12] 상대 목소리가 나오는 동안 배경음악을 줄였다가 끝나면 원래대로 */
+    voice.addEventListener("playing", () => music.duck(0.35));
+    voice.addEventListener("ended", () => music.duck(1));
     void voice.play().catch(() => {
       // A missing clip or browser playback restriction must not interrupt the round.
     });
     return () => {
+      music.duck(1);
       voice.pause();
       voice.removeAttribute("src");
       voice.load();
@@ -957,6 +964,46 @@ function GameScreen() {
     : session.feedback ? { text: session.feedback, tone: "warn" }
     : typedTarget && liveAccuracy < 100 ? { text: Text.ui.calmTips[session.roundIndex % Text.ui.calmTips.length], tone: "calm" }
     : null;
+  /* [추가 12/12] 화면마다 배경음악 (8비트, 반복 재생) — 곡은 music/tracks.ts
+     인트로 / 타이틀(주인공 선택·HOW TO PLAY·컬렉션 포함) / 맵: 회사·학교·카페 / 오늘의 상대 / 대결(튜토리얼·진정 레이스 포함)
+     / 눈싸움 / 피버 / 클리어. 게임 오버 순간은 조용히, 밤 장면·이불킥 복기는 인트로(밤의 자취방) 곡 */
+  const MAP_TRACKS: Record<ScenarioId, TrackId> = { office: "office", team: "school", shop: "cafe" };
+  const musicTrack: TrackId | null = screen === "intro" ? "intro"
+    : screen === "title" || screen === "select" || screen === "howto" || screen === "collection" || screen === "scenarios" || screen === "difficulty" ? "title"
+    : screen === "map" ? MAP_TRACKS[selectedScenario]
+    : screen === "briefing" ? "briefing"
+    : screen === "tutorial" ? "battle"
+    : screen === "play" ? (session?.mode === "stare" ? "stare" : session?.mode === "fever" ? "fever" : "battle")
+    : screen === "ending" ? (ending === "win" ? "clear" : ending === "over" ? null : "intro")
+    : null;
+  useEffect(() => { music.setVolume(T.audio.musicVolume); music.setEnabled(soundOn && T.audio.musicVolume > 0); }, [soundOn]);
+  useEffect(() => { music.setVolume(T.audio.musicVolume); music.play(musicTrack); }, [musicTrack]);
+  /* 브라우저는 첫 클릭·키 입력 전엔 소리를 막음 → 첫 입력 때 소리 켜기 */
+  useEffect(() => {
+    const unlock = () => music.unlock();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
+  }, []);
+  /* [추가 12/12] 욕설 경고가 한 칸 찰 때 경고음 (칸이 늘수록 더 높게) */
+  const curseCount = session?.curses ?? 0;
+  const lastCurses = useRef(curseCount);
+  useEffect(() => {
+    if (curseCount > lastCurses.current && soundOn && T.audio.volume > 0) music.warning(curseCount, T.audio.volume);
+    lastCurses.current = curseCount;
+  }, [curseCount, soundOn]);
+  /* [추가 12/12] 정확도 막대가 올라가면 차징 상승음, 내려가면 디차징 하강음 (전송해서 입력창이 비는 순간은 소리 없음) */
+  const accuracyShown = typedTarget ? liveAccuracy : 100;
+  const lastAccuracy = useRef(accuracyShown);
+  useEffect(() => {
+    const previous = lastAccuracy.current;
+    lastAccuracy.current = accuracyShown;
+    const typingNow = screen === "play" && (session?.mode === "typing" || session?.mode === "fever") && !session.waiting;
+    if (!typingNow || !typedTarget || !soundOn || T.audio.volume <= 0 || accuracyShown === previous) return;
+    if (accuracyShown > previous) music.charge(previous, accuracyShown, T.audio.volume);
+    else music.discharge(previous, accuracyShown, T.audio.volume);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accuracyShown]);
   const character = (Text.scenarios as any)[session?.scenario ?? selectedScenario].character;
   const roundNumber = session ? Math.min(session.completed + 1, levelRoundCount(session.level)) : 1;
 
@@ -1122,7 +1169,7 @@ function GameScreen() {
         </section>}
 
         {screen === "ending" && session && <section className={`ending-scene ending-${ending} ${ending === "night" || ending === "blanket" || ending === "done" ? "night-scene" : ""}`}>
-          {ending === "win" && reward && <WinFlow key={`${session.scenario}-${session.level}-${session.completed}`} reward={reward} onTone={playTone} onExit={(to) => setScreen(to)}>{/* [수정 12/12] 결과 화면 → Space → 컬렉션 진척도 / 자격 인증 도장 / 만렙 축하 */}
+          {ending === "win" && reward && <WinFlow key={`${session.scenario}-${session.level}-${session.completed}`} reward={reward} onTone={playTone} onImpact={(seconds) => music.duck(0.25, seconds)} onExit={(to) => setScreen(to)}>{/* [수정 12/12] 결과 화면 → Space → 컬렉션 진척도 / 자격 인증 도장 / 만렙 축하 */}
             <div className="ending-content win-content pixel-panel">
               <h1>{Text.ui.clearTitle}</h1><h2 className="clear-quote">「{Text.ui.finalLine}」</h2>{/* [수정 12/12] 위·아래 부가 문구를 빼고 마무리 문장만 두 줄로 */}
               <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageWpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
