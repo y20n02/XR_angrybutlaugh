@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Text from "../locales/ko.json";
 import Assets from "../assets.json";
 import type { Gender } from "./maps";
+import { EnterKey, EscKey, KeyHints, LeftRightKeys } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 
 /* 처음 GAME START를 누르면 나오는 주인공 선택 (←→ 고르기, Enter 결정). 문구는 ko.json의 select에서 고칩니다. */
 type SelectProps = {
@@ -41,7 +42,7 @@ export default function PlayerSelect({ initial, onPick, onBack, onTone }: Select
           </button>
         ))}
       </div>
-      <p className="select-hint">{Text.select.hint}</p>
+      <KeyHints className="select-hint" items={[{ keys: <LeftRightKeys />, label: Text.keys.select }, { keys: <EnterKey />, label: Text.keys.decide }, { keys: <EscKey />, label: Text.keys.back }]} />
     </section>
   );
 }

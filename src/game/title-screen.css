@@ -54,12 +54,32 @@
   color: #ffffff; font-family: var(--font-ui); font-size: 1.7cqh; letter-spacing: 0.06em;
   text-shadow: 0.25cqh 0 0 #2a2230, -0.25cqh 0 0 #2a2230, 0 0.25cqh 0 #2a2230, 0 -0.25cqh 0 #2a2230;
 }
-.px-hint { animation: px-blink 1.2s steps(1) infinite; }
+/* [수정 12/12] 조작 안내가 키 아이콘이 되어서 깜빡임 대신 그대로 표시 */
+.px-hint { gap: 0.5em 2em; font-size: 1.15em; }
+.px-hint .keycap { text-shadow: none; }
 
 @keyframes px-bob { 50% { transform: translateY(-0.5cqh); } }
 @keyframes px-blink { 50% { opacity: 0; } }
 @keyframes px-logo-in { from { opacity: 0; transform: translate(-50%, -4cqh); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .px-cursor, .px-hint, .px-logo { animation: none; }
+  .px-cursor, .px-logo { animation: none; }
 }
+
+/* [추가 12/12] 타이틀 효과음 버튼: ON/OFF 글자 대신 스피커 아이콘 */
+.px-sound { display: flex; align-items: center; justify-content: center; padding: 0.8cqh 1.6cqh; cursor: pointer; }
+.px-sound .sound-icon { width: 4cqh; height: 3.4cqh; }
+.px-sound.is-off { background: #9c97c4dd; }
+.px-sound:active { transform: translate(0.3cqh, 0.3cqh); box-shadow: 0.1cqh 0.1cqh 0 #2a2230; }
+
+/* [수정 12/12] 가운데 정렬 맞춤
+   - 메뉴: 줄마다 가운데 정렬 + 오른쪽에 커서 칸과 같은 너비의 빈칸 → 글자가 화면 정중앙에 옴
+     (COLLECTION 옆 "3/3"은 자리를 차지하지 않게 글자 바로 오른쪽에 띄움)
+   - 아래 줄: 왼쪽·오른쪽 글자 길이가 달라도 조작 안내가 화면 정중앙에 오도록 3칸 격자 */
+.px-menu { align-items: center; padding-right: 0; }
+.px-menu-item { position: relative; padding: 0.4cqh 0; }
+.px-menu-item::after { flex: 0 0 3.4cqh; height: 1px; content: ""; }
+.px-menu-item small { position: absolute; top: 50%; left: calc(100% - 3.4cqh); margin-left: 0; transform: translateY(-50%); white-space: nowrap; }
+.px-footer { display: grid; grid-template-columns: 1fr auto 1fr; }
+.px-footer > :first-child { justify-self: start; }
+.px-footer > :last-child { justify-self: end; }

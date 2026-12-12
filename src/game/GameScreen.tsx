@@ -8,12 +8,17 @@ import "./intro-tutorial.css";
 import "./battle-layout.css";
 import PlayerBack from "./PlayerBack";
 import IntroScreen from "./IntroScreen";
+import { liveAccuracy as calcLiveAccuracy } from "./hangul";
 import TutorialScreen from "./TutorialScreen";
 import CalmRace, { raceProgress, raceSeconds } from "./CalmRace"; /* [추가 김홍경 11/17] 분노 조절 → 진정 레이스 */
 import BriefingScreen from "./BriefingScreen";
 import TitleScreen from "./TitleScreen";
 import BeamClash from "./BeamClash";
 import MapScreen, { MapCloseup } from "./MapScreen";
+import WinFlow, { ProgressPips } from "./WinFlow"; /* [추가 12/12] 클리어 후 컬렉션 진척도·훈장·만렙 연출 */
+import type { Reward } from "./WinFlow";
+import { Medal } from "./Medal";
+import { EnterKey, EscKey, KeyIcon, KeyText, SoundIcon, SpaceKey } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 import "./play-theme.css";
 import { opponentName, setPlayerGender } from "./maps";
 import type { Gender } from "./maps";
@@ -48,9 +53,11 @@ const DebugPanel = (window as any).DebugPanel ?? LocalDebugPanel;
 const T = DebugPanel.define({
   game: {
     _label: "게임 진행",
-    easyTime: { value: 25, min: 10, max: 40, step: 1, label: "입문 문장 제한 시간 (초)" },
-    normalTime: { value: 20, min: 10, max: 35, step: 1, label: "숙련 문장 제한 시간 (초)" },
-    expertTime: { value: 18, min: 10, max: 30, step: 1, label: "전문가 문장 제한 시간 (초)" },
+    easyTime: { value: 18, min: 10, max: 40, step: 1, label: "입문 문장 제한 시간 (초)" },
+    /* [수정 12/12] 하/중/상 체감 차이를 키움: 25 → 18초, 20 → 12초, 18 → 9초
+       목표 문장이 난이도와 상관없이 평균 21자(자판 약 43타)라, 최장 문장 기준 필요한 속도: 하 약 170타, 중 약 260타, 상 약 360타 (분당) */
+    normalTime: { value: 12, min: 8, max: 35, step: 1, label: "숙련 문장 제한 시간 (초)" },
+    expertTime: { value: 9, min: 8, max: 30, step: 1, label: "전문가 문장 제한 시간 (초)" },
     angerThreshold: { value: 70, min: 40, max: 90, step: 1, label: "분노 조절 이벤트 시작 수치" },
     /* [추가 김홍경 12/10] 시간 바 폭탄: 시간이 이 비율만큼 지나면 폭탄이 나타나 점점 커지고, 남은 시간이 bombDangerSeconds 이하면 빨갛게 흔들림 */
     bombShowRatio: { value: 0.5, min: 0, max: 0.9, step: 0.05, label: "폭탄이 나타나기 시작하는 시점 (지난 시간 비율)" },
@@ -147,6 +154,10 @@ const T = DebugPanel.define({
     angerTimeout: { value: 25, min: 5, max: 50, step: 1, label: "시간 초과 분노 증가" },
     socialTimeout: { value: 15, min: 0, max: 40, step: 1, label: "시간 초과 사회생활력 감소" },
     angerTypo: { value: 15, min: 0, max: 40, step: 1, label: "오타 초과 분노 증가" },
+    /* [추가 12/12] 기본 타이핑 실패(오타 초과·시간 초과) 벌점을 난이도별로 키움. 하는 ×1 그대로, 미니게임·욕설은 그대로
+       중 ×1.4, 상 ×1.8 → 상 기준 오타 초과 분노 +27, 시간 초과 분노 +45 / 사회생활력 −27 */
+    normalPenaltyScale: { value: 1.4, min: 1, max: 2.5, step: 0.05, label: "숙련 타이핑 실패 벌점 배수" },
+    expertPenaltyScale: { value: 1.8, min: 1, max: 3, step: 0.05, label: "전문가 타이핑 실패 벌점 배수" },
     angerCurse: { value: 50, min: 5, max: 60, step: 1, label: "욕설 분노 증가" },
     socialCurse: { value: 30, min: 5, max: 60, step: 1, label: "욕설 사회생활력 감소" },
     angerSuccess: { value: 10, min: 0, max: 30, step: 1, label: "성공 시 분노 감소" },
@@ -259,7 +270,29 @@ function containsProfanity(input: string) {
   return PROFANITY.some((word) => compact.includes(word));
 }
 
+/* [추가 12/12] 로컬 테스트용 진행 상황 바꾸기 — npm run dev에서만 동작 (배포 버전에서는 무시)
+   주소 뒤에 붙이고 새로고침:  http://localhost:5174/?reset
+   ?reset  → 클리어 기록 전부 지움 (아무것도 안 깬 상태에서 하 → 중 → 상, 자격 인증까지 직접)
+   ?stamp  → 세 상황 모두 '상'까지 열림, 자격증 0개 → 아무 상황이나 '상'을 깨면 바로 자격 인증 도장
+   ?master → 학교·카페 자격증은 이미 있고 회사만 '상'이 남음 → 회사 '상'을 깨면 도장 + 사회생활 만렙 축하
+   적용 후에는 주소에서 지워져서, 새로고침해도 다시 초기화되지 않음 */
+function applyDevSavePreset() {
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  const cert = (): Certificate => ({ date: new Date().toLocaleDateString("ko-KR"), rank: "테스트" });
+  const preset: SaveData | null = params.has("reset") ? STARTING_SAVE
+    : params.has("stamp") ? { unlocked: { office: 2, team: 2, shop: 2 }, certificates: {} }
+    : params.has("master") ? { unlocked: { office: 2, team: 2, shop: 2 }, certificates: { team: cert(), shop: cert() } }
+    : null;
+  if (!preset) return;
+  try { localStorage.setItem(INTERNAL.storageKey, JSON.stringify(preset)); } catch { /* 저장 실패 시 무시 */ }
+  ["reset", "stamp", "master"].forEach((key) => params.delete(key));
+  const query = params.toString();
+  window.history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+}
+
 function loadSave(): SaveData {
+  applyDevSavePreset();
   try {
     const stored = localStorage.getItem(INTERNAL.storageKey);
     if (!stored) return STARTING_SAVE;
@@ -297,6 +330,16 @@ function allowedErrors(level: number) {
 
 function limitFor(level: number) {
   return [T.game.easyTime, T.game.normalTime, T.game.expertTime][level];
+}
+
+/* [추가 12/12] 기본 타이핑 실패 벌점 (난이도 배수 적용) */
+function typingPenalty(base: number, level: number) {
+  return Math.round(base * [1, T.advanced.normalPenaltyScale, T.advanced.expertPenaltyScale][level]);
+}
+
+/* [추가 12/12] 이 상황에서 깬 난이도 수 (0~3): 하·중은 다음 난이도가 열리면, 상은 자격증을 받으면 깬 것 */
+function clearedCount(data: SaveData, id: ScenarioId) {
+  return Math.min(3, data.unlocked[id] + (data.certificates[id] ? 1 : 0));
 }
 
 function levelRoundCount(level: number) {
@@ -373,7 +416,7 @@ function TimeBar({ remaining, limit, waiting = false }: { remaining: number; lim
   const stage = remaining <= 0 ? "boom" : !waiting && remaining <= T.game.bombDangerSeconds ? "danger" : show > 0 ? "near" : "calm";
   return (
     <div className={`time-bar time-${stage}`} role="timer" aria-label={`${Text.ui.time} ${Math.ceil(remaining)}초`}>
-      <b className="time-sec">{Math.ceil(remaining)}<i>″</i></b>
+      {/* [수정 12/12] 남은 초 숫자는 숨기고 불꽃 타임라인만 표시 */}
       <div className="time-track">
         <div className="time-fill" style={{ width: `${passed * 100}%` }} />
         {!waiting && <span className="time-spark" style={{ left: `${passed * 100}%` }}>🔥</span>}
@@ -390,9 +433,9 @@ function GameScreen() {
   const [briefingLevel, setBriefingLevel] = useState(0);
   const introFrameRef = useRef<((dt: number) => void) | null>(null);
   const [ending, setEnding] = useState<Ending>("over");
-  /* [추가 김홍경 12/12] STAGE CLEAR 화면 선택 (0 = 맵으로, 1 = 타이틀로): 방향키로 고르고 Space로 결정 */
-  const [winChoice, setWinChoice] = useState(0);
-  useEffect(() => { if (screen === "ending" && ending === "win") setWinChoice(0); }, [screen, ending]);
+  /* [수정 12/12] STAGE CLEAR 이후 보상 흐름(WinFlow)에 넘길 정보: 컬렉션 진척도, 새 자격증, 만렙 여부
+     (맵으로/타이틀로 선택은 WinFlow 안으로 옮김) */
+  const [reward, setReward] = useState<Reward | null>(null);
   /* 마지막으로 있던 맵을 기억 → 다시 켜도 타이틀 배경과 시작 맵이 그 맵 */
   const [selectedScenario, setSelectedScenario] = useState<ScenarioId>(() => {
     try { const stored = localStorage.getItem(LAST_MAP_KEY); return SCENARIO_IDS.includes(stored as ScenarioId) ? stored as ScenarioId : "office"; } catch { return "office"; }
@@ -655,6 +698,13 @@ function GameScreen() {
     };
     if (next.level === 2) updated.certificates[next.scenario] = { date: new Date().toLocaleDateString("ko-KR"), rank: titleCaseRank(next) };
     setSave(updated);
+    setReward({
+      scenario: next.scenario,
+      prevProgress: clearedCount(save, next.scenario),
+      progress: clearedCount(updated, next.scenario),
+      newCert: next.level === 2 && !save.certificates[next.scenario],
+      certificates: { office: !!updated.certificates.office, team: !!updated.certificates.team, shop: !!updated.certificates.shop },
+    });
     setSession({ ...next, mode: "reaction", face: "DEFEATED" });
     setEnding("win");
     setScreen("ending");
@@ -700,7 +750,7 @@ function GameScreen() {
     const targetInput = Array.from(round.target);
     const targetLength = targetInput.length;
     const matchedInput = currentInput.filter((char, index) => char === targetInput[index]).length;
-    const next = { ...s, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerTimeout), social: Math.max(0, s.social - T.advanced.socialTimeout), misses: [...s.misses, round.target], face: "SMIRK" as Face, typedChars: s.typedChars + currentInput.length, matchingChars: s.matchingChars + matchedInput, targetChars: s.targetChars + targetLength, typingMilliseconds: s.typingMilliseconds + (performance.now() - s.inputStarted) };
+    const next = { ...s, anger: Math.min(T.advanced.angerMax, s.anger + typingPenalty(T.advanced.angerTimeout, s.level)), social: Math.max(0, s.social - typingPenalty(T.advanced.socialTimeout, s.level)), misses: [...s.misses, round.target], face: "SMIRK" as Face, typedChars: s.typedChars + currentInput.length, matchingChars: s.matchingChars + matchedInput, targetChars: s.targetChars + targetLength, typingMilliseconds: s.typingMilliseconds + (performance.now() - s.inputStarted) };
     showBattleFx("timeout"); /* [추가 김홍경 12/10] 시간 초과 도장 */
     if (!clearResult(next)) startReaction(next, round.timeout, "ANNOYED", "round");
   }, []);
@@ -800,7 +850,7 @@ function GameScreen() {
         window.setTimeout(() => playToneRef.current(330, 0.28), 200 + 7 * 150 + 60);
         startReaction(next, round.win, next.face, "round");
       } else {
-        const next = { ...measured, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerTypo), face: "SMIRK" as Face };
+        const next = { ...measured, anger: Math.min(T.advanced.angerMax, s.anger + typingPenalty(T.advanced.angerTypo, s.level)), face: "SMIRK" as Face };
         setTypedTarget("");
         showBattleFx("typo"); /* [추가 김홍경 12/10] 오타 도장 */
         if (!clearResult(next)) startReaction(next, round.typo, "SMIRK", "round");
@@ -842,13 +892,11 @@ function GameScreen() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code === "Escape" && screenRef.current === "play") { setScreen("map"); return; }
+      /* [추가 12/12] 컬렉션·HOW TO PLAY 화면에서 ESC → 메인(타이틀) */
+      if (event.code === "Escape" && (screenRef.current === "collection" || screenRef.current === "howto")) { event.preventDefault(); setScreen("title"); return; }
       /* [수정 김홍경 11/17] 게임 오버 이후 화면도 Enter로 진행: 게임 오버 → 다음 → 이불킥 복기 시작 / 복기 끝 → 다시 도전
          - 꾹 누른 반복 입력, 한글 조합 중 Enter, 입력창에서 이미 처리한 Enter(복기 문장 전송)는 무시 */
-      /* [추가 김홍경 12/12] STAGE CLEAR: ←→↑↓로 '맵으로'/'타이틀로' 고르고 Space로 결정 */
-      if (screenRef.current === "ending" && endingRef.current === "win" && !event.isComposing) {
-        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) { event.preventDefault(); setWinChoice((old) => 1 - old); playTone(440, 0.05); return; }
-        if (event.code === "Space" && !event.repeat) { event.preventDefault(); playTone(760, 0.1); setScreen(winChoice === 0 ? "map" : "title"); return; }
-      }
+      /* [수정 12/12] STAGE CLEAR 이후 키 입력(Space·방향키)은 WinFlow가 처리 */
       const enterKey = event.key === "Enter" || event.code === "NumpadEnter";
       if (enterKey && !event.repeat && !event.isComposing && !event.defaultPrevented && screenRef.current === "ending") {
         const current = sessionRef.current;
@@ -900,10 +948,15 @@ function GameScreen() {
 
   const displayedAccuracy = session?.targetChars ? Math.round(session.matchingChars / session.targetChars * INTERNAL.percentMax) : INTERNAL.percentMax;
   const averageWpm = session?.typingMilliseconds ? Math.round(session.typedChars / INTERNAL.typingUnit / (session.typingMilliseconds / INTERNAL.millisecondsPerSecond / INTERNAL.secondsPerMinute)) : 0;
-  const enteredChars = Array.from(typedTarget);
-  const activeChars = Array.from(activeTarget);
-  const checkedChars = Math.max(0, enteredChars.length - (composing ? 1 : 0));
-  const liveAccuracy = checkedChars ? Math.round(enteredChars.slice(0, checkedChars).filter((char, index) => char === activeChars[index]).length / checkedChars * INTERNAL.percentMax) : 0;
+  /* [수정 12/12] 치는 중인 글자도 바로 판정 → 오타 치면 즉시 내려가고, 고치면 다시 올라감 (hangul.ts) */
+  const liveAccuracy = calcLiveAccuracy(typedTarget, activeTarget);
+  /* [추가 12/12] 대결 입력창 아래 한 줄: 시작 전 안내 → 시작 후엔 욕설/틀림이 있을 때만 멘트 */
+  const typingNote: { text: string; tone: "ready" | "warn" | "calm" } | null = session?.mode !== "typing" ? null
+    : session.waiting ? { text: Text.ui.countdown, tone: "ready" }
+    : typedTarget && containsProfanity(typedTarget) ? { text: Text.ui.profanityLive, tone: "warn" }
+    : session.feedback ? { text: session.feedback, tone: "warn" }
+    : typedTarget && liveAccuracy < 100 ? { text: Text.ui.calmTips[session.roundIndex % Text.ui.calmTips.length], tone: "calm" }
+    : null;
   const character = (Text.scenarios as any)[session?.scenario ?? selectedScenario].character;
   const roundNumber = session ? Math.min(session.completed + 1, levelRoundCount(session.level)) : 1;
 
@@ -914,7 +967,8 @@ function GameScreen() {
         <header className="top-strip">
           <span className="brand-mark">{Text.title}</span>
           <span className="top-center">{screen === "play" && session ? `${Text.ui.stageLabel.replace("{number}", String(SCENARIO_IDS.indexOf(session.scenario) + 1).padStart(2, "0"))} / ${Text.ui.difficultyShort[session.level]}` : Text.subtitle}</span>
-          <button className="sound-toggle" data-ui onClick={() => setSoundOn((value) => !value)}>{soundOn ? "♪" : "×"} <span>{soundOn ? Text.ui.soundOn : Text.ui.soundOff}</span></button>
+          {/* [수정 12/12] 효과음 켜짐/꺼짐 글자 → 스피커 아이콘 버튼 (켜짐: 소리 물결, 꺼짐: 빨간 X) */}
+          <button className={`sound-toggle${soundOn ? " is-on" : " is-off"}`} data-ui aria-pressed={soundOn} aria-label={soundOn ? Text.ui.soundOn : Text.ui.soundOff} title={soundOn ? Text.ui.soundOn : Text.ui.soundOff} onClick={() => setSoundOn((value) => !value)}><SoundIcon on={soundOn} /></button>
         </header>
 
         {screen === "intro" && <IntroScreen T={T} frameRef={introFrameRef} Portrait={Portrait} onTone={playTone} soundOn={soundOn} onDone={() => setScreen("title")} />}{/* [수정 김홍경 12/09] soundOn: 효과음 끄면 인트로 TTS도 끔 */}
@@ -922,7 +976,7 @@ function GameScreen() {
 
         {screen === "briefing" && <BriefingScreen scenarioId={selectedScenario} level={briefingLevel} Portrait={Portrait} onTone={playTone} onStart={() => startScenario(selectedScenario, briefingLevel)} onBack={() => setScreen("map")} />}
 
-        {screen === "title" && <TitleScreen mapId={selectedScenario} collectionCount={Object.keys(save.certificates).length} soundOn={soundOn} onToggleSound={() => setSoundOn((value) => !value)} onStart={startGame} onHowTo={() => setScreen("howto")} onCollection={() => setScreen("collection")} onTone={playTone} />}
+        {screen === "title" && <TitleScreen mapId={selectedScenario} collectionCount={Object.keys(save.certificates).length} soundOn={soundOn} onToggleSound={() => setSoundOn((value) => !value)} onStart={(id) => { setSelectedScenario(id as ScenarioId); startGame(); }} onHowTo={() => setScreen("howto")} onCollection={() => setScreen("collection")} onTone={playTone} />}
 
         {screen === "select" && <PlayerSelect initial={playerGender} onPick={pickPlayer} onBack={() => setScreen("title")} onTone={playTone} />}
 
@@ -935,7 +989,7 @@ function GameScreen() {
               const [head, body] = paragraph.includes("|") ? paragraph.split("|") : ["", paragraph];
               return <p key={paragraph}><b>0{index + 1}</b><span>{head && <strong className="how-head">{head}</strong>}{renderHowText(body)}</span></p>;
             })}
-          </div><div className="ending-actions howto-actions"><button className="action-button tutorial-replay" onClick={() => openTutorial("title")}>{Text.tutorial.replay}</button><button className="action-button" onClick={() => setScreen("title")}>{Text.ui.back}</button></div>
+          </div><div className="ending-actions howto-actions"><button className="action-button tutorial-replay" onClick={() => openTutorial("title")}>{Text.tutorial.replay}</button><button className="action-button" onClick={() => setScreen("title")}>{Text.ui.back} <EscKey className="btn-key" /></button></div>
         </section>}
 
         {screen === "scenarios" && <section className="menu-scene scenario-scene">
@@ -954,7 +1008,7 @@ function GameScreen() {
         </section>}
 
         {screen === "difficulty" && <section className="menu-scene difficulty-scene">
-          <div className="scene-heading-row"><div><p className="eyebrow">{Text.ui.sceneLabel} · {currentScenario.setting}</p><h2 className="scene-heading">{currentScenario.name}</h2></div><span className="chapter-count">{Text.ui.stageScene.replace("{number}", String(SCENARIO_IDS.indexOf(selectedScenario) + 1).padStart(2, "0"))}</span></div>
+          <div className="scene-heading-row"><div><p className="eyebrow">{Text.ui.sceneLabel} / {currentScenario.setting}</p><h2 className="scene-heading">{currentScenario.name}</h2></div><span className="chapter-count">{Text.ui.stageScene.replace("{number}", String(SCENARIO_IDS.indexOf(selectedScenario) + 1).padStart(2, "0"))}</span></div>
           <div className="difficulty-list" data-ui>{Text.ui.difficulty.map((label, level) => {
             const unlocked = level <= save.unlocked[selectedScenario];
             const cleared = level < save.unlocked[selectedScenario] || (level === 2 && !!save.certificates[selectedScenario]);
@@ -992,24 +1046,28 @@ function GameScreen() {
             <div className="prompt-row"><span className="prompt-label">{Text.ui.target}</span><span className="prompt-sentence">{currentRound.target}</span></div>
             {/* [수정 김홍경 11/03] 시작 전에는 입력창 대신 시작 버튼을 보여 줌 (시간이 흐르지 않음) */}
             {session.waiting ? <div className="ready-row">
-              <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button>
+              <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button>
               <span className="ready-hint">{Text.ui.readyHint.replace("{seconds}", String(Math.ceil(session.remaining)))}</span>
             </div> : <div className="input-row">
               <form className="typing-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
                 <TypingPreview target={currentRound.target} value={typedTarget} composing={composing} />
                 <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { setTypedTarget(event.target.value); setSession((old) => old ? { ...old, input: event.target.value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
-                <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit}</button>
+                <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit} <EnterKey className="btn-key" /></button>
               </form>
             </div>}
             {/* [수정 김홍경 12/10] 남은 시간 숫자 → 입력창 아래 시간 바(🔥 도화선 → 💣 폭탄) */}
             <TimeBar remaining={session.remaining} limit={limitFor(session.level)} waiting={session.waiting} />
-            <div className="typing-footer"><span>{session.feedback || Text.ui.countdown}</span><span>{Text.ui.liveAccuracy.replace("{value}", String(liveAccuracy))} · {Text.ui.curseCount.replace("{count}", String(session.curses))}</span></div>
+            {/* [수정 12/12] 욕설 경고는 왼쪽, 정확도는 오른쪽 세로 막대로 분리 (정확도: 초록 → 주황 → 빨강)
+                아래 줄은 시작 전 "준비하고, 차분하게 말하세요." / 시작 후엔 틀렸을 때만 진정 멘트, 욕하면 욕설 경고 멘트 */}
+            <CurseWarning count={session.curses} vertical />
+            <AccuracyGauge value={typedTarget ? liveAccuracy : 100} idle={session.waiting} />
+            <div className="typing-footer">{typingNote && <span key={typingNote.text} className={`typing-note note-${typingNote.tone}`}>{typingNote.text}</span>}</div>
           </div>}
 
           {session.mode === "reaction" && <div className="dialog-panel reaction-panel pixel-panel">
             <div className="dialog-name"><span>{session ? opponentName(session.scenario, session.level) : runningScenario.opponent}</span><i>{Text.ui.moodNames[session.face]}</i></div>
             <p className="reaction-text">{session.feedback}</p>
-            <div className="reaction-controls"><span>{Text.ui.curseCount.replace("{count}", String(session.curses))}</span><button className="action-button" onClick={continueReaction}>{Text.ui.next} <b>↵</b>{/* [수정 김홍경 11/03] Enter로 넘어간다는 표시: ▶ → ↵ */}</button></div>
+            <div className="reaction-controls"><CurseWarning count={session.curses} /><button className="action-button" onClick={continueReaction}>{Text.ui.next} <EnterKey className="btn-key" />{/* [수정 김홍경 11/03] Enter로 넘어간다는 표시: ▶ → ↵ */}</button></div>
           </div>}
 
           {/* [수정 김홍경 11/17] 분노 조절: 호흡 바늘 → 상대와 '진정 레이스' (문장을 먼저 끝까지 치면 승리) */}
@@ -1017,10 +1075,10 @@ function GameScreen() {
             <p className="event-kicker">{Text.ui.angerEventKicker}</p><h2>{Text.ui.calmTitle}</h2><p>{Text.ui.calmHelp}</p>{/* [수정 김홍경 11/18] 설명을 한 줄로 단순화 */}
             <CalmRace me={Text.battle.player} rival={opponentName(session.scenario, session.level)} goal={Text.ui.raceGoal} myProgress={session.waiting ? 0 : raceProgress(calmTarget, typedTarget)} rivalProgress={session.calmPosition} />
             <div className="race-sentence"><span>{Text.ui.target}</span>{calmTarget}</div>
-            {session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <form className="fever-form race-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
+            {session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : <form className="fever-form race-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
               <TypingPreview target={calmTarget} value={typedTarget} composing={composing} />
               <input autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; setTypedTarget(value); if (value === calmTarget) { finishCalm(true); return; } setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
-              <button className="submit-button" disabled={composing}>{Text.ui.submit}</button>
+              <button className="submit-button" disabled={composing}>{Text.ui.submit} <EnterKey className="btn-key" /></button>
             </form>}
             <p className="inline-feedback">{session.feedback}</p>
           </div></div>; })()}
@@ -1029,16 +1087,19 @@ function GameScreen() {
             {/* [수정 hyerinci 12/12] 상대 얼굴과 내 머리 사이를 가로지르는 눈빛 줄다리기 */}
             <BeamClash big position={session.stareGauge} surge={performance.now() - session.stareSurgeAt < 600} />
             {!session.waiting && <div className="stare-count" aria-hidden="true"><b key={Math.ceil(session.stareRemaining)}>{Math.max(0, Math.ceil(session.stareRemaining))}</b>{session.stareRemaining <= T.minigame.stareFinale && <i>{Text.ui.stareFinale}</i>}</div>}<div className="minigame-card stare-card pixel-panel">
-            <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p>{Text.ui.stareHelp.replace("{seconds}", String(stareSecondsFor(session.level)))}</p>
+            <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p><KeyText text={Text.ui.stareHelp.replace("{seconds}", String(stareSecondsFor(session.level)))} /></p>
             {/* [수정 hyerinci 12/12] 연타 게이지 → 눈빛 줄다리기 */}
             <div className="stare-meta"><span>{Text.ui.stareMeter}</span><strong>{session.stareRemaining.toFixed(1)}″</strong></div>
             {/* [수정 김홍경 11/03] 기싸움도 시작 버튼을 눌러야 5초가 흐름 */}
-            {session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <button className="action-button" onClick={tapStare}>{Text.ui.stareAction}</button>}
+            {session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : <button className="action-button" onClick={tapStare}><SpaceKey className="btn-key" /> {Text.ui.stareAction}</button>}
           </div></div>}
 
           {session.mode === "fever" && <div className="fever-overlay">
             <div className="fever-top"><span>✦ {Text.ui.fever}</span><b>{Text.ui.combo} ×{session.combo}</b><i>{Text.ui.successCount.replace("{count}", String(session.feverHits)).replace("{total}", String(feverWordsOf(session).length))}</i></div>
             <p className="fever-subtitle">「{Text.ui.feverSub}」</p>
+            {/* [추가 12/12] 피버에서도 왼쪽 욕설 경고판, 오른쪽 실시간 정확도 막대 (지금 떨어지는 문구 기준, 맞히면 100%로 돌아감) */}
+            <CurseWarning count={session.curses} vertical />
+            <AccuracyGauge value={typedTarget ? liveAccuracy : 100} idle={session.waiting} />
             {/* [추가 김홍경 12/09] 피버 즉시 피드백: 레인 테두리 반짝임·흔들림, 문구 자리 효과(터짐/흔들림/MISS) */}
             <div className={`fever-lane${feverFx ? ` lane-${feverFx.kind}-${feverFx.id % 2 ? "a" : "b"}` : ""}`}>
               {feverFx && <div key={feverFx.id} className={`fever-fx fever-fx-${feverFx.kind}`} style={{ left: `${feverFx.x}%`, top: `${feverFx.y}%` }}>
@@ -1048,45 +1109,52 @@ function GameScreen() {
               {!session.waiting && <div key={session.feverIndex} className={`falling-sentence falling-word${feverFx?.kind === "wrong" && feverFx.index === session.feverIndex ? ` word-wrong-${feverFx.id % 2 ? "a" : "b"}` : ""}`} style={{ top: `${session.feverY}%`, left: `${feverLaneX(session.feverIndex)}%`, transform: `translateX(-50%) scale(${feverDifficulty})` }}>{getDeadline(session)}</div>}{/* [수정 김홍경 11/17] 어절 하나씩, 위치를 바꿔 가며 떨어짐 */}{/* [수정 김홍경 11/03] 시작 전에는 떨어질 문장을 숨김 */}
               <div className="dead-line" style={{ top: `${T.advanced.feverLine}%` }}><span>{Text.ui.deadLine}</span></div></div>
             {/* [수정 김홍경 11/03] 피버(산성비)도 시작 버튼을 누르면 문장이 떨어지기 시작 */}
-            <div className="fever-bottom"><p>{session.waiting ? Text.ui.feverReadyHint : Text.ui.feverHint}</p>{session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <b>↵</b></button> : <form className="fever-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
+            <div className="fever-bottom"><p><KeyText text={session.waiting ? Text.ui.feverReadyHint : Text.ui.feverHint} /></p>{session.waiting ? <button className="action-button ready-button" onClick={startWaiting}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : <form className="fever-form" onSubmit={(event) => { event.preventDefault(); submitAnswer(); }}>
               <TypingPreview target={getDeadline(session)} value={typedTarget} composing={composing} />
               {/* [수정 김홍경 11/17] 어절을 치고 Space를 눌러도 바로 제출 (Enter도 그대로 됨)
                   [수정 김홍경 12/09] 문구가 2~3어절이라 중간 띄어쓰기에서 제출되면 안 됨 → 문구를 끝까지 똑같이 쳤을 때만 Space로 제출 */}
               <input className={feverFx ? `input-${feverFx.kind}-${feverFx.id % 2 ? "a" : "b"}` : ""} autoFocus aria-label={Text.ui.placeholder} value={typedTarget} onChange={(event) => { const value = event.target.value; if (/\s$/.test(value) && value.trim() === getDeadline(session)) { submitAnswer(value.trim()); return; } setTypedTarget(value.trimStart()); setSession((old) => old ? { ...old, input: value, feedback: "" } : old); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
-              <button className="submit-button" disabled={composing}>{Text.ui.submit}</button>
+              <button className="submit-button" disabled={composing}>{Text.ui.submit} <EnterKey className="btn-key" /></button>
             </form>}<span className={`fever-feedback${feverFx ? ` is-${feverFx.kind}` : ""}`}>{session.feedback}</span></div>
           </div>}
-          <div className="play-corner"><span>{Text.ui.curseCount.replace("{count}", String(session.curses))}</span><span>{Text.ui.escapeHint}</span></div>
+          <div className="play-corner"><span /><span className="corner-key"><EscKey /> {Text.ui.escapeHint}</span></div>
           <div className="crt-vignette" />
         </section>}
 
         {screen === "ending" && session && <section className={`ending-scene ending-${ending} ${ending === "night" || ending === "blanket" || ending === "done" ? "night-scene" : ""}`}>
-          {ending === "win" && <div className="ending-content win-content pixel-panel">
-            <p className="eyebrow">{Text.ui.goodBye}</p><h1>{Text.ui.clearTitle}</h1><h2>「{Text.ui.clearSub}」</h2><p className="ending-quote">{Text.ui.happyLine}</p>
-            <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageWpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
-            {session.level === 2 && <div className="certificate-toast">✦ {Text.ui.certificate} — {(Text.scenarios as any)[session.scenario].certificate}</div>}
-            <p className="final-line">{Text.ui.finalLine}</p><div className="ending-actions win-choice">{/* [수정 김홍경 12/12] 고른 쪽이 버튼 모양 + ▶ 로 바뀜 */}
-              {[{ label: Text.ui.toMap, to: "map" as Screen }, { label: Text.ui.toTitle, to: "title" as Screen }].map((item, index) => <button key={item.to} className={winChoice === index ? "action-button is-chosen" : "text-button"} onMouseEnter={() => setWinChoice(index)} onClick={() => setScreen(item.to)}>{winChoice === index && "▶ "}{item.label}</button>)}
-            </div><p className="win-choice-hint">{Text.ui.winChoiceHint}</p>
-          </div>}
-          {ending === "over" && <div className="ending-content over-content pixel-panel"><p className="eyebrow">{Text.ui.overKicker}</p><h1>{Text.ui.overline}</h1><h2>「{Text.ui.overSub}」</h2><p className="over-reason">{session.curses >= T.advanced.curseLimit ? Text.ui.curseCount.replace("{count}", String(session.curses)) : session.anger >= T.advanced.angerMax ? Text.ui.anger : Text.ui.social}</p><button className="action-button" onClick={beginBlanket}>{Text.ui.next} <b>↵</b></button>{/* [수정 김홍경 11/17] Enter로 진행 표시 ▶ → ↵ */}</div>}
-          {ending === "night" && <div className="night-narrative"><p>{Text.ui.badIntro}</p><h2>「{Text.ui.nightThought}」</h2><button className="action-button" onClick={startBlanketGame}>{Text.ui.blanketTitle} <b>↵</b></button></div>}
-          {ending === "blanket" && <div className="blanket-game pixel-panel"><p className="eyebrow">{Text.ui.blanketEventKicker}</p><h2>{Text.ui.blanketTitle}</h2><p>{Text.ui.blanketPrompt}</p><div className="blanket-memory">“{blanketTarget}”</div><form className="blanket-form" onSubmit={(event) => { event.preventDefault(); submitBlanket(); }}><input autoFocus value={blanketInput} onChange={(event) => setBlanketInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); submitBlanket(); } }} placeholder={Text.ui.placeholder} aria-label={Text.ui.placeholder} /><button className="submit-button">{Text.ui.submit}</button></form><p className="blanket-status">{blanketFeedback || `${session.blanketIndex + 1} / ${missedSentences.length} · ${Math.ceil(blanketRemaining)}″`}</p></div>}
-          {ending === "done" && <div className="ending-content done-content pixel-panel"><p>{Text.ui.blanketLine1}</p><p>{Text.ui.blanketLine2}</p><h2>「{Text.ui.blanketEnd}」</h2><button className="action-button" onClick={() => startScenario(session.scenario, session.level)}>{Text.ui.retry} <b>↵</b></button></div>}
+          {ending === "win" && reward && <WinFlow key={`${session.scenario}-${session.level}-${session.completed}`} reward={reward} onTone={playTone} onExit={(to) => setScreen(to)}>{/* [수정 12/12] 결과 화면 → Space → 컬렉션 진척도 / 자격 인증 도장 / 만렙 축하 */}
+            <div className="ending-content win-content pixel-panel">
+              <h1>{Text.ui.clearTitle}</h1><h2 className="clear-quote">「{Text.ui.finalLine}」</h2>{/* [수정 12/12] 위·아래 부가 문구를 빼고 마무리 문장만 두 줄로 */}
+              <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageWpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
+            </div>
+          </WinFlow>}
+          {ending === "over" && <div className="ending-content over-content pixel-panel"><p className="eyebrow">{Text.ui.overKicker}</p><h1>{Text.ui.overline}</h1><h2>「{Text.ui.overSub}」</h2><p className="over-reason">{session.curses >= T.advanced.curseLimit ? Text.ui.curseCount.replace("{count}", String(session.curses)) : session.anger >= T.advanced.angerMax ? Text.ui.anger : Text.ui.social}</p><button className="action-button" onClick={beginBlanket}>{Text.ui.next} <EnterKey className="btn-key" /></button>{/* [수정 김홍경 11/17] Enter로 진행 표시 ▶ → ↵ */}</div>}
+          {ending === "night" && <div className="night-narrative"><p>{Text.ui.badIntro}</p><h2>「{Text.ui.nightThought}」</h2><button className="action-button" onClick={startBlanketGame}>{Text.ui.blanketTitle} <EnterKey className="btn-key" /></button></div>}
+          {ending === "blanket" && <div className="blanket-game pixel-panel"><p className="eyebrow">{Text.ui.blanketEventKicker}</p><h2>{Text.ui.blanketTitle}</h2><p>{Text.ui.blanketPrompt}</p><div className="blanket-memory">“{blanketTarget}”</div><form className="blanket-form" onSubmit={(event) => { event.preventDefault(); submitBlanket(); }}><input autoFocus value={blanketInput} onChange={(event) => setBlanketInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); submitBlanket(); } }} placeholder={Text.ui.placeholder} aria-label={Text.ui.placeholder} /><button className="submit-button">{Text.ui.submit} <EnterKey className="btn-key" /></button></form><p className="blanket-status">{blanketFeedback || `${session.blanketIndex + 1} / ${missedSentences.length} (${Math.ceil(blanketRemaining)}″)`}</p></div>}
+          {ending === "done" && <div className="ending-content done-content pixel-panel"><p>{Text.ui.blanketLine1}</p><p>{Text.ui.blanketLine2}</p><h2>「{Text.ui.blanketEnd}」</h2><button className="action-button" onClick={() => startScenario(session.scenario, session.level)}>{Text.ui.retry} <EnterKey className="btn-key" /></button></div>}
           {ending === "night" && <div className="night-room"><div className="night-window"><i /><i /><i /></div><div className="night-bed"><div className="pillow" /><div className="blanket-shape" /></div><span className="night-thought">{Text.ui.nightThought}</span></div>}
         </section>}
 
         {screen === "collection" && <section className="menu-scene collection-scene">
-          <p className="eyebrow">{Text.ui.collectionEyebrow}</p><h2 className="scene-heading">{Text.ui.collectionTitle}</h2><p className="collection-hint">{Text.ui.collectionHint}</p>
-          <div className="certificate-list">{SCENARIO_IDS.map((id, index) => {
+          {/* [수정 12/12] 화면에 다 들어오게 3칸 배치 + 왼쪽 위 '메인으로'(ESC) + 훈장: 획득 전 회색, 획득하면 훈장마다 고유 색 */}
+          <button className="back-button" data-ui onClick={() => setScreen("title")}>◀ {Text.reward.back} <EscKey /></button>
+          <div className="collection-head"><p className="eyebrow">{Text.ui.collectionEyebrow}</p><h2 className="scene-heading">{Text.ui.collectionTitle}</h2><p className="collection-hint">{Text.ui.collectionHint}</p></div>
+          <div className="medal-grid">{SCENARIO_IDS.map((id) => {
             const earned = save.certificates[id];
-            return <div className={`certificate-card ${earned ? "earned" : "unearned"}`} key={id}><div className="certificate-stamp">{earned ? "✦" : "◇"}</div><div><small>{(Text.scenarios as any)[id].name}</small><b>{(Text.scenarios as any)[id].certificate}</b><span>{earned ? Text.ui.certificateDate.replace("{date}", earned.date) : Text.ui.locked}</span>{earned && <i>{Text.ui.rating}: {earned.rank}</i>}</div><strong>{earned ? Text.ui.certificateStamp : "---"}</strong></div>;
+            const cleared = clearedCount(save, id);
+            return <div className={`medal-card ${earned ? "earned" : "unearned"}`} key={id}>
+              <Medal kind={id} earned={!!earned} size={124} title={(Text.scenarios as any)[id].certificate} />
+              <small>{(Text.scenarios as any)[id].name}</small><b>{(Text.scenarios as any)[id].certificate}</b>
+              <ProgressPips count={cleared} />
+              <span className="medal-meta">{earned ? Text.ui.certificateDate.replace("{date}", earned.date) : `${cleared} / 3`}</span>
+              {earned && <i>{Text.ui.rating}: {earned.rank}</i>}
+            </div>;
           })}</div>
-          {SCENARIO_IDS.every((id) => save.certificates[id]) && <div className="master-certificate"><span>✹</span><div><small>{Text.ui.special}</small><b>{Text.ui.allCertificate}</b><i>{Text.ui.mastery}</i></div><span>✹</span></div>}
-          <button className="text-button" onClick={() => setScreen("title")}>◀ {Text.ui.toTitle}</button>
+          {(() => {
+            const count = SCENARIO_IDS.filter((id) => save.certificates[id]).length;
+            return <div className={`master-card ${count === 3 ? "earned" : "unearned"}`}><span className="mini-medals">{SCENARIO_IDS.map((id) => <Medal key={id} kind={id} earned={!!save.certificates[id]} size={34} />)}</span><div><small>{Text.ui.special}</small><b>{Text.ui.allCertificate}</b><i>{count === 3 ? Text.ui.mastery : Text.reward.masterProgress.replace("{count}", String(count))}</i></div></div>;
+          })()}
         </section>}
-        {/* [수정 김홍경 11/17] 입력 안내를 무대 안 맨 아래로 옮기고, 타자를 치는 화면(대결·튜토리얼·이불킥)에서만 표시 (테두리와 겹치던 문제) */}
-        {(screen === "play" || screen === "tutorial" || (screen === "ending" && ending === "blanket")) && <div className="keyboard-hint">{Text.ui.tip}</div>}
         <div className="frame-corner corner-tl" /><div className="frame-corner corner-tr" /><div className="frame-corner corner-bl" /><div className="frame-corner corner-br" />
       </div>
     </main>
@@ -1099,7 +1167,7 @@ function renderHowText(text: string) {
   return text.split(/(\*\*[^*]+\*\*|!![^!]+!!|\[[^\]]+\])/g).filter(Boolean).map((part, index) => {
     if (part.startsWith("**")) return <em key={index} className="how-em">{part.slice(2, -2)}</em>;
     if (part.startsWith("!!")) return <em key={index} className="how-warn">{part.slice(2, -2)}</em>;
-    if (part.startsWith("[")) return <kbd key={index} className="how-key">{part.slice(1, -1)}</kbd>;
+    if (part.startsWith("[")) return <KeyIcon key={index} name={part.slice(1, -1)} />; /* [수정 12/12] [Enter]·[Space] → 키 아이콘 */
     return part;
   });
 }
@@ -1117,6 +1185,38 @@ function TypingPreview({ target, value, composing }: { target: string; value: st
   const entered = Array.from(value);
   const expected = Array.from(target);
   return <div className="typing-preview" aria-hidden="true">{expected.map((char, index) => <span className={composing && index < entered.length ? "composing" : entered[index] === undefined ? "pending" : entered[index] === char ? "match" : "mismatch"} key={`${index}-${char}`}>{char}</span>)}</div>;
+}
+
+/* [수정 12/12] 욕설 경고: "욕설 경고 0 / 2" 글자 대신 누적 횟수만큼 빨갛게 켜지는 칸으로 표시 */
+function CurseWarning({ count, vertical = false }: { count: number; vertical?: boolean }) {
+  const limit = T.advanced.curseLimit;
+  const pips = Array.from({ length: limit }, (_, index) => <i key={index} className={index < count ? "on" : ""} />);
+  /* [추가 12/12] vertical: 대결 대화창 왼쪽에 세로로 세운 경고판 (위: 이름, 가운데: 칸, 아래: 0 / 2) */
+  if (vertical) return (
+    <div className={`side-gauge curse-side${count > 0 ? " is-warned" : ""}`} aria-label={Text.ui.curseCount.replace("{count}", String(count))}>
+      <em>{Text.ui.curseLabel}</em>
+      <span className="curse-side-pips">{pips}</span>
+      <b>{count} / {limit}</b>
+    </div>
+  );
+  return (
+    <span className={`curse-warning${count > 0 ? " is-warned" : ""}`} aria-label={Text.ui.curseCount.replace("{count}", String(count))}>
+      <em>{Text.ui.curseLabel}</em>
+      {pips}
+    </span>
+  );
+}
+
+/* [추가 12/12] 실시간 정확도 세로 막대: 90% 이상 초록, 70% 이상 주황, 그 아래 빨강. 아직 안 쳤으면 100%에서 시작 */
+function AccuracyGauge({ value, idle }: { value: number; idle: boolean }) {
+  const level = value >= 90 ? "good" : value >= 70 ? "mid" : "bad";
+  return (
+    <div className={`side-gauge accuracy-side is-${level}${idle ? " is-idle" : ""}`} aria-label={Text.ui.liveAccuracy.replace("{value}", String(value))}>
+      <em>{Text.ui.accuracy}</em>
+      <span className="accuracy-bar"><i style={{ height: `${value}%` }} /></span>
+      <b>{value}%</b>
+    </div>
+  );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

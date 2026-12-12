@@ -160,3 +160,14 @@
 .vn-dialog .vn-speaker.is-me { background: #b8862a; box-shadow: 0 0 0 0.3cqh #ffd84a; }
 .vn-dialog .vn-line { display: block; word-break: keep-all; overflow-wrap: break-word; }
 .vn-dialog { padding-top: 2.8cqh; }
+/* [수정 12/12] 시작 화면 문구는 대사창 가운데 정렬 (위 .vn-dialog p 의 display: block 이 덮어쓰지 않게) */
+.vn-gate-dialog { padding: 2.2cqh 3.4cqh; }
+.vn-gate-dialog p { display: flex; padding-right: 0; }
+
+/* [추가 12/12] 건너뛰기 버튼: ESC 글자 → ESC 키 아이콘 + '건너뛰기' / 아래 조작 안내 → 키 아이콘 */
+.vn-skip { display: inline-flex; align-items: center; gap: 0.7em; cursor: pointer; }
+.vn-skip .keycap { font-size: 0.9em; }
+.skip-key-button { display: inline-flex; align-items: center; gap: 0.5em; }
+.skip-key-button .keycap { font-size: 0.85em; }
+.briefing-hint.key-hints { display: flex; }
+.vn-enter .btn-key { font-size: 0.8em; }

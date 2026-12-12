@@ -298,3 +298,81 @@ button:focus-visible, input:focus-visible { outline-color: var(--ui-gold); }
 @keyframes count-blink { 50% { opacity: 0.35; } }
 @keyframes finale-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .stare-count b, .stare-count i, .stare-overlay.finale::after { animation: none; } }
+/* [수정 12/12] 상대 표정: 이름 옆 작은 픽셀 배지 */
+.dialog-name i { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px; border: 2px solid var(--ui-ink); background: var(--ui-panel-2); box-shadow: 0 0 0 2px var(--ui-frame-dark); color: var(--ui-frame); font-size: 11px; letter-spacing: 0.06em; line-height: 1.4; }
+.dialog-name i::before { width: 6px; height: 6px; background: var(--ui-pink); box-shadow: 0 0 0 1px var(--ui-ink); content: ""; }
+
+/* [수정 12/12] 욕설 경고: 글자 + 누적 횟수만큼 켜지는 칸 */
+.curse-warning { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-muted); font-size: 12px; letter-spacing: 0.04em; }
+.curse-warning em { margin-right: 3px; font-style: normal; }
+.curse-warning i { width: 12px; height: 12px; border: 2px solid var(--ui-frame-dark); background: #06051a; }
+.curse-warning i.on { border-color: var(--ui-ink); background: var(--ui-red); box-shadow: 0 0 6px #ff6b7a99; }
+.curse-warning.is-warned em { color: var(--ui-red); }
+
+/* [수정 12/12] 스테이지 클리어 마무리 문장: 쉼표 뒤에서 줄바꿈해 두 줄 가운데 정렬 */
+.ending-content h2.clear-quote { margin: 10px 0 18px; line-height: 1.6; white-space: pre-line; word-break: keep-all; }
+
+/* [수정 12/12] 타이핑 아래 줄: 정확도와 욕설 경고를 한 묶음으로 가운데 정렬 */
+.dialog-panel .typing-footer { align-items: center; }
+.typing-footer .typing-note { color: var(--ui-pink); }
+.typing-footer .typing-stats { display: inline-flex; align-items: center; gap: 20px; color: var(--ui-muted); }
+
+/* [추가 12/12] 효과음 버튼: 글자 대신 스피커 아이콘 (켜짐 = 밝은 키 + 소리 물결, 꺼짐 = 어두운 키 + 빨간 X) */
+.sound-toggle { justify-content: center; width: 44px; height: 30px; padding: 0; border: 3px solid var(--ui-ink); background: linear-gradient(180deg, #ffffff, #e4def9 45%, #c3bbec); box-shadow: 0 3px 0 var(--ui-frame-dark); }
+.sound-toggle:hover { background: linear-gradient(180deg, #ffffff, #f1edff 55%, #d6d0f5); }
+.sound-toggle:active { transform: translateX(var(--sound-x, 0px)) translateY(2px); box-shadow: 0 1px 0 var(--ui-frame-dark); }
+.sound-toggle.is-off { background: linear-gradient(180deg, #8f89bd, #6f69a3); }
+.sound-icon { display: block; width: 24px; height: 20px; overflow: visible; }
+.sound-icon .sound-waves { fill: #4b4196; }
+.sound-icon .sound-x { fill: #ff4d6a; }
+.sound-icon.is-off .sound-speaker { fill: #2b2760; }
+.sound-toggle.is-on .sound-waves { animation: sound-wave 1.2s steps(1) infinite; }
+@keyframes sound-wave { 50% { fill: #7a6ff0; } }
+@media (prefers-reduced-motion: reduce) { .sound-toggle.is-on .sound-waves { animation: none; } }
+
+/* [추가 12/12] 아래쪽 조작 안내 (주인공 선택 / 브리핑 / 대결 중 ESC) */
+.select-hint.key-hints { color: var(--ui-muted); font-size: 2.2cqh; }
+.play-corner .corner-key { display: inline-flex; align-items: center; gap: 0.6em; padding: 3px 9px 3px 4px; border: 2px solid var(--ui-frame-dark); background: #08071cdd; color: #e9e4fb; letter-spacing: 0.04em; }
+.play-corner .corner-key .keycap { font-size: 1.05em; }
+
+/* [추가 12/12] 대결 대화창 양옆 세로 게이지: 왼쪽 욕설 경고판, 오른쪽 실시간 정확도 막대 */
+.dialog-panel .side-gauge, .fever-overlay .side-gauge { position: absolute; top: 46px; bottom: 14px; display: flex; flex-direction: column; align-items: center; gap: 7px; box-sizing: border-box; width: 68px; padding: 8px 6px 7px; border: 2px solid var(--ui-frame-dark); background: #08071ccc; box-shadow: inset 0 0 0 2px #06051a, 2px 2px 0 var(--ui-ink); }
+.dialog-panel .curse-side { left: 24px; }
+.dialog-panel .accuracy-side { right: 24px; }
+.side-gauge em { color: var(--ui-muted); font-size: 11px; font-style: normal; letter-spacing: 0.04em; white-space: nowrap; }
+.side-gauge b { color: #ffffff; font-size: 14px; line-height: 1; white-space: nowrap; }
+.curse-side-pips { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 9px; }
+.curse-side-pips i { position: relative; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--ui-frame-dark); background: #06051a; }
+.curse-side-pips i.on { border-color: var(--ui-ink); background: var(--ui-red); box-shadow: 0 0 10px #ff6b7acc; animation: curse-pop 0.35s steps(3); }
+.curse-side-pips i.on::after { position: absolute; inset: 0; display: grid; place-items: center; color: #ffffff; content: "!"; font-size: 15px; font-weight: 900; line-height: 1; }
+.curse-side.is-warned { border-color: var(--ui-red); }
+.curse-side.is-warned em, .curse-side.is-warned b { color: var(--ui-red); }
+@keyframes curse-pop { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
+
+.accuracy-side { --acc: #5be37d; --acc-dark: #2f9a4c; --acc-glow: #5be37d66; }
+.accuracy-side.is-mid { --acc: #ffa53a; --acc-dark: #c46f12; --acc-glow: #ffa53a66; }
+.accuracy-side.is-bad { --acc: #ff4d6a; --acc-dark: #b8233d; --acc-glow: #ff4d6a77; }
+.accuracy-bar { position: relative; flex: 1; width: 22px; box-sizing: border-box; border: 2px solid var(--ui-ink); background: #06051a; box-shadow: 0 0 0 2px var(--ui-frame-dark); overflow: hidden; }
+.accuracy-bar i { position: absolute; right: 0; bottom: 0; left: 0; background: linear-gradient(90deg, var(--acc) 0 60%, var(--acc-dark) 60%); box-shadow: 0 0 10px var(--acc-glow); transition: height 0.18s steps(3); }
+.accuracy-bar::after { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent 0 8px, #06051a 8px 10px); content: ""; pointer-events: none; }
+.accuracy-side b { color: var(--acc); }
+.accuracy-side.is-bad { border-color: var(--ui-red); animation: acc-alert 0.8s steps(1) infinite; }
+.accuracy-side.is-idle { opacity: 0.55; animation: none; }
+@keyframes acc-alert { 50% { border-color: var(--ui-frame-dark); } }
+@media (prefers-reduced-motion: reduce) { .accuracy-side.is-bad, .curse-side-pips i.on { animation: none; } }
+
+/* 아래 한 줄 멘트: 시작 전 안내(분홍) / 틀렸을 때 진정 멘트(주황) / 욕설·경고(빨강) */
+.dialog-panel .typing-footer { min-height: 18px; }
+.typing-footer .typing-note { font-size: 13px; animation: note-in 0.25s steps(3); }
+.typing-footer .note-ready { color: var(--ui-pink); }
+.typing-footer .note-calm { color: #ffc46b; }
+.typing-footer .note-calm::before { margin-right: 6px; content: "♡"; }
+.typing-footer .note-warn { color: var(--ui-red); font-weight: 700; }
+.typing-footer .note-warn::before { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 6px; background: var(--ui-red); color: #ffffff; content: "!"; font-size: 11px; }
+@keyframes note-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* [추가 12/12] 피버 타임: 떨어지는 칸(fever-lane) 양옆에 같은 게이지 */
+.fever-overlay .side-gauge { z-index: 2; top: 27%; bottom: 27%; width: 72px; }
+.fever-overlay .curse-side { left: 3.4%; }
+.fever-overlay .accuracy-side { right: 3.4%; }
+.fever-overlay .accuracy-bar { width: 24px; }

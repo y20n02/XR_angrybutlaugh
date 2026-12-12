@@ -4,6 +4,7 @@ import Text from "../locales/ko.json";
 import { opponentName } from "./maps";
 import { speak, stopVoice, unlockVoice } from "./tts";
 import type { VoiceRole } from "./tts";
+import { EnterKey, EscKey, KeyIcon, KeyText } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 /* [추가 김홍경 12/09] 인트로 대사 TTS 음성 on/off. 남자 목소리 준비 전까지 꺼 둠 (효과음은 그대로) */
 const VOICE_ENABLED = false;
 
@@ -60,7 +61,9 @@ function MarkedText({ segs, shown }: { segs: Seg[]; shown: number }) {
     const visible = chars.slice(0, Math.max(0, left)).join("");
     const hidden = chars.slice(Math.max(0, left)).join("");
     left -= chars.length;
-    const cls = seg.kind === "em" ? "vn-em" : seg.kind === "key" ? "vn-key" : undefined;
+    /* [수정 12/12] [Enter] 같은 키 표시는 글자가 다 나왔을 때 키 아이콘으로 한 번에 보여 줌 (그 전엔 자리만 차지) */
+    if (seg.kind === "key") return <span key={i} className={visible.length === chars.length ? undefined : "vn-ghost"}><KeyIcon name={seg.text} /></span>;
+    const cls = seg.kind === "em" ? "vn-em" : undefined;
     /* 강조 배경이 안 보이는 글자 자리까지 미리 칠해지지 않게, 보이는 부분과 숨은 부분을 따로 그림 */
     return <Fragment key={i}>{visible && <span className={cls}>{visible}</span>}{hidden && <span className={`vn-ghost${cls ? ` ${cls}` : ""}`}>{hidden}</span>}</Fragment>;
   })}</>;
@@ -343,9 +346,9 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         <FrameArt />
         <div className="vn-window"><div className="vn-scene"><RoomScene lightsOn={false} /></div></div>
         <div className="vn-dialog vn-gate-dialog">
-          <p><span className="vn-gate-start">{Text.intro.start}</span><small>{Text.intro.startSub}</small></p>
+          <p><span className="vn-gate-start"><KeyText text={Text.intro.start} /></span></p>
         </div>
-        <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
+        <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}><EscKey /> {Text.intro.skip}</button>
       </section>
     );
   }
@@ -375,7 +378,7 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         {/* [추가 김홍경 12/09] 대결 화면처럼 목표 문장 + 입력창, 반박이 저절로 타이핑됨 */}
         {beat.kind === "answer" && <div className="vn-typing">
           <p className="vn-target"><i>{Text.ui.target}</i>{beat.answer}</p>
-          <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} ↵</b>}</div>
+          <div className={`vn-input${hit ? " sent" : ""}`}><span>{answerChars.slice(0, answerShown).join("")}</span>{!hit && <i className="vn-caret" />}{hit && <b className="vn-enter">{Text.ui.submit} <EnterKey className="btn-key" /></b>}</div>
         </div>}
       </div>
 
@@ -388,7 +391,7 @@ function IntroScreen({ T, frameRef, Portrait, onTone, onDone, soundOn }: IntroPr
         </p>
       </div>
 
-      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}>{Text.intro.skip}</button>
+      <button className="vn-skip" onClick={(event) => { event.stopPropagation(); finish(); }}><EscKey /> {Text.intro.skip}</button>
     </section>
   );
 }

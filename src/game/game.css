@@ -454,7 +454,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
 .ending-actions .action-button { min-height: 40px; }
 /* [추가 김홍경 12/12] STAGE CLEAR 방향키 선택: 두 버튼 자리 폭을 같게 해서 선택이 바뀌어도 흔들리지 않게 */
 .win-choice > button { min-width: 150px; }
-.win-choice-hint { margin: 8px 0 0; color: var(--ui-muted, #a9a2cf); font-size: 13px; text-align: center; }
+.win-choice-hint { display: flex; margin: 10px 0 0; color: var(--ui-muted, #a9a2cf); font-size: 13px; text-align: center; } /* [수정 12/12] 키 아이콘 안내 줄 */
 .over-content { width: min(560px, 84%); padding: 35px 30px; border-color: #a45655; background: #201922f5; }
 .over-content h1 { color: #f17869; text-shadow: 3px 4px #542837; }
 .over-content h2 { color: #dbc6bc; }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Text from "../locales/ko.json";
+import { ArrowKeys, EnterKey, EscKey, KeyHints, SpaceKey, UpDownKeys } from "./KeyIcons";
+import "./rewards.css";
 import { COLS, ROWS, TILE, MAPS, playerLook, npcText } from "./maps";
 import type { Dir, Look, MapDef, Palette, Prop } from "./maps";
 import "./map-screen.css";
@@ -569,7 +571,7 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
         return (
           <div key={i} ref={(el) => { tagRefs.current[i] = el; }} className={`npc-tag ${state}${isNear ? " near" : ""}`} style={at(w.x, w.y, w.w, 5)}>
             {isNear
-              ? <span className="npc-plate"><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <kbd>{Text.map.talk}</kbd>}</span>
+              ? <span className="npc-plate"><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <SpaceKey className="npc-key" />}</span>
               : <span className="npc-mark">{state === "locked" ? <LockIcon /> : state === "cleared" ? "✓" : "!"}</span>}
           </div>
         );
@@ -588,7 +590,12 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
 
       <div className="map-hud">
         <div className="map-place"><b>{scenario.name}</b><span>{scenario.setting}</span></div>
-        <div className="map-hint">{Text.map.hint}</div>
+        {/* [수정 12/12] 조작 안내를 키 모양 아이콘 + 세로 배열로 */}
+        <div className="map-hint">
+          <div className="map-hint-row"><span className="map-hint-key"><ArrowKeys /></span><span>{Text.map.hintMove}</span></div>
+          <div className="map-hint-row"><span className="map-hint-key"><SpaceKey /></span><span>{Text.map.hintTalk}</span></div>
+          <div className="map-hint-row"><span className="map-hint-key"><EscKey /></span><span>{Text.map.hintMenu}</span></div>
+        </div>
       </div>
 
       {menu !== null && (
@@ -602,7 +609,7 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
                 {id === mapId && <small>{Text.map.here}</small>}
               </button>
             ))}
-            <p>{Text.map.menuHint}</p>
+            <KeyHints className="map-menu-hint" items={[{ keys: <UpDownKeys />, label: Text.keys.select }, { keys: <EnterKey />, label: Text.keys.go }, { keys: <EscKey />, label: Text.keys.close }]} />
           </div>
         </div>
       )}

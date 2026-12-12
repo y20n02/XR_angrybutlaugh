@@ -3,6 +3,7 @@ import type { ComponentType, MutableRefObject, ReactNode } from "react";
 import Text from "../locales/ko.json";
 import BeamClash from "./BeamClash";
 import PlayerBack from "./PlayerBack";
+import { EnterKey, EscKey, KeyText, SpaceKey } from "./KeyIcons"; /* [수정 12/12] 조작 안내 글씨 → 키 아이콘 */
 import CalmRace, { raceProgress, raceSeconds } from "./CalmRace"; /* [추가 김홍경 11/17] 분노 조절 → 진정 레이스 */
 
 /* 처음 GAME START를 눌렀을 때 나오는 체험형 연습. 실패해도 불이익 없이 다시 시도합니다.
@@ -163,7 +164,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
   const answerForm = (target: string, className: string) => <form className={className} onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <TypingPreview target={target} value={typed} composing={composing} />
     <input autoFocus aria-label={Text.ui.placeholder} value={typed} onChange={(event) => { const value = event.target.value; /* [수정 김홍경 11/17] 피버에서는 Space로도 제출 / [수정 김홍경 12/09] 2~3어절 문구라 끝까지 똑같이 쳤을 때만 */ if (step === "fever" && /\s$/.test(value) && value.trim() === feverTarget) { submit(value.trim()); return; } setTyped(step === "fever" ? value.trimStart() : value); setFeedback(""); if (step === "calm" && value === CALM_TARGET) winRace(); }} onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onKeyDown={onTextKey} placeholder={Text.ui.placeholder} />
-    <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit}</button>
+    <button type="submit" className="submit-button" disabled={composing}>{Text.ui.submit} <EnterKey className="btn-key" /></button>
   </form>;
 
   const infoLine = step === "welcome" ? Text.tutorial.welcome : step === "gauges" ? Text.tutorial.gauges : step === "penalty" ? Text.tutorial.penalty.replace("{threshold}", String(T.game.angerThreshold)) : Text.tutorial.rules;
@@ -176,7 +177,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
       <div className="tutorial-bar">
         <span>{Text.tutorial.progress.replace("{current}", String(stepIndex + 1)).replace("{total}", String(STEPS.length))}</span>
         <span>{Text.tutorial.scene}</span>
-        <button className="text-button" onClick={onFinish}>{Text.tutorial.skip}</button>
+        <button className="text-button skip-key-button" onClick={onFinish}><EscKey /> {Text.tutorial.skip}</button>
       </div>
       <div className={`hud-bars ${step === "gauges" ? "tutorial-spotlight" : ""}`}>
         <div className="battle-plate plate-player"><span className="plate-name">{Text.battle.player}</span>
@@ -193,7 +194,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
       {(phase === "info" || phase === "result") && <div className="dialog-panel reaction-panel pixel-panel">
         <div className="dialog-name"><span>{opponentSpeaks ? Text.tutorial.opponent : Text.tutorial.coachName}</span><i>{Text.tutorial.practice}</i></div>
         <p key={`${step}-${phase}`} className="reaction-text tutorial-rich">{renderHowText(phase === "info" ? infoLine : resultLine)}</p>
-        <div className="reaction-controls"><span /><button className="action-button" onClick={goNext}>{isLastStep ? Text.tutorial.finish : Text.tutorial.next} <b>↵</b></button></div>
+        <div className="reaction-controls"><span /><button className="action-button" onClick={goNext}>{isLastStep ? Text.tutorial.finish : Text.tutorial.next} <EnterKey className="btn-key" /></button></div>
       </div>}
 
       {step === "typing" && phase !== "result" && <>
@@ -202,7 +203,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
         <div className="dialog-panel pixel-panel">
           <div className="dialog-name"><span>{Text.tutorial.opponent}</span><i>{Text.tutorial.practice}</i></div>
           <div className="prompt-row"><span className="prompt-label">{Text.ui.target}</span><span className="prompt-sentence">{Text.tutorial.typingTarget}</span></div>
-          {phase === "ready" ? <div className="ready-row"><button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <b>↵</b></button></div> : <div className="input-row">{answerForm(Text.tutorial.typingTarget, "typing-form")}</div>}
+          {phase === "ready" ? <div className="ready-row"><button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button></div> : <div className="input-row">{answerForm(Text.tutorial.typingTarget, "typing-form")}</div>}
           <div className="typing-footer"><span>{feedback || Text.tutorial.typingHint}</span></div>
         </div>
       </>}
@@ -212,14 +213,14 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
         <p className="event-kicker">{Text.ui.angerEventKicker}</p><h2>{Text.ui.calmTitle}</h2><p>{Text.ui.calmHelp}<br />{Text.tutorial.calmNote}</p>{/* [수정 김홍경 11/18] 설명 단순화 */}
         <CalmRace me={Text.battle.player} rival={Text.tutorial.opponent} goal={Text.ui.raceGoal} myProgress={phase === "ready" ? 0 : raceProgress(CALM_TARGET, typed)} rivalProgress={rival} />
         <div className="race-sentence"><span>{Text.ui.target}</span>{CALM_TARGET}</div>
-        {phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <b>↵</b></button> : answerForm(CALM_TARGET, "fever-form race-form")}
+        {phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : answerForm(CALM_TARGET, "fever-form race-form")}
         <p className="inline-feedback">{feedback}</p>
       </div></div>}
 
       {step === "stare" && phase !== "result" && <div className="minigame-shade stare-overlay"><div className="stare-backdrop">{Text.ui.stareBackdrop}</div><div className="stare-portrait"><Portrait kind="office" face="ANGRY" /></div><PlayerBack kind="office" /><BeamClash big position={stareGauge} surge={false} /><div className="minigame-card stare-card pixel-panel">
         <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p className="tutorial-rich">{renderHowText(Text.tutorial.stareHelp.replace("{goal}", String(T.tutorial.stareOpp)))}</p>
         <p className="inline-feedback">{feedback}</p>
-        {phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <b>↵</b></button> : <button className="action-button" onClick={tapStare}>{Text.ui.stareAction}</button>}
+        {phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : <button className="action-button" onClick={tapStare}><SpaceKey className="btn-key" /> {Text.ui.stareAction}</button>}
       </div></div>}
 
       {step === "fever" && phase !== "result" && <div className="fever-overlay">
@@ -227,7 +228,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
         <p className="fever-subtitle">「{Text.ui.feverSub}」</p>
         <div className="fever-lane">{phase === "active" && <div key={feverIndex} className="falling-sentence falling-word" style={{ top: `${feverY}%`, left: `${feverLaneX(feverIndex)}%` }}>{feverTarget}</div>}
           <div className="dead-line" style={{ top: `${T.advanced.feverLine}%` }}><span>{Text.ui.deadLine}</span></div></div>
-        <div className="fever-bottom"><p>{phase === "ready" ? Text.tutorial.feverReady : Text.tutorial.feverActive}</p>{phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <b>↵</b></button> : answerForm(feverTarget, "fever-form")}<span className="fever-feedback">{feedback}</span></div>
+        <div className="fever-bottom"><p><KeyText text={phase === "ready" ? Text.tutorial.feverReady : Text.tutorial.feverActive} /></p>{phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <EnterKey className="btn-key" /></button> : answerForm(feverTarget, "fever-form")}<span className="fever-feedback">{feedback}</span></div>
       </div>}
       <div className="crt-vignette" />
     </section>
