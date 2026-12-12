@@ -4,17 +4,149 @@
     "office": {
       "url": "https://agent8-games.verse8.io/0x985966fb2f9fcef8d1f859ba003d12a1e305873b/mcp-uploads/static-assets/character-1791966121511.png",
       "description": "Retro anime bust portrait of the office senior colleague, with a charcoal suit and knowing smile.",
-      "metadata": { "style": "anime", "transparent": true, "scenario": "office" }
+      "metadata": {
+        "style": "anime",
+        "transparent": true,
+        "scenario": "office"
+      }
     },
     "team": {
       "url": "https://agent8-games.verse8.io/0x985966fb2f9fcef8d1f859ba003d12a1e305873b/mcp-uploads/static-assets/character-1791966103090.png",
       "description": "Retro anime bust portrait of the assertive project teammate in a violet cardigan.",
-      "metadata": { "style": "anime", "transparent": true, "scenario": "team" }
+      "metadata": {
+        "style": "anime",
+        "transparent": true,
+        "scenario": "team"
+      }
     },
     "shop": {
       "url": "https://agent8-games.verse8.io/0x985966fb2f9fcef8d1f859ba003d12a1e305873b/mcp-uploads/static-assets/character-1791966105461.png",
       "description": "Retro anime bust portrait of an impatient customer wearing a dark olive jacket.",
-      "metadata": { "style": "anime", "transparent": true, "scenario": "shop" }
+      "metadata": {
+        "style": "anime",
+        "transparent": true,
+        "scenario": "shop"
+      }
+    },
+    "office-0": {
+      "url": "characters/office-0.webp",
+      "description": "회사 하 · 동기",
+      "bust": "characters/office-0-bust.webp",
+      "faces": {
+        "normal": "characters/office-0-bust.webp",
+        "smirk": "characters/office-0-bust-smirk.webp",
+        "flustered": "characters/office-0-bust-flustered.webp",
+        "angry": "characters/office-0-bust-angry.webp",
+        "defeated": "characters/office-0-bust-defeated.webp"
+      }
+    },
+    "office-1": {
+      "url": "characters/office-1.webp",
+      "description": "회사 중 · 박과장 (올림머리 여자)",
+      "bust": "characters/office-1-bust.webp",
+      "faces": {
+        "normal": "characters/office-1-bust.webp",
+        "smirk": "characters/office-1-bust-smirk.webp",
+        "flustered": "characters/office-1-bust-flustered.webp",
+        "angry": "characters/office-1-bust-angry.webp",
+        "defeated": "characters/office-1-bust-defeated.webp"
+      }
+    },
+    "office-2": {
+      "url": "characters/office-2.webp",
+      "description": "회사 상 · 최부장 (안경 쓴 남자)",
+      "bust": "characters/office-2-bust.webp",
+      "faces": {
+        "normal": "characters/office-2-bust.webp",
+        "smirk": "characters/office-2-bust-smirk.webp",
+        "flustered": "characters/office-2-bust-flustered.webp",
+        "angry": "characters/office-2-bust-angry.webp",
+        "defeated": "characters/office-2-bust-defeated.webp"
+      }
+    },
+    "team-0": {
+      "url": "characters/team-0.webp",
+      "description": "학교 하 · 소극적인 팀원 (안경 남학생)",
+      "bust": "characters/team-0-bust.webp",
+      "faces": {
+        "normal": "characters/team-0-bust.webp",
+        "smirk": "characters/team-0-bust-smirk.webp",
+        "flustered": "characters/team-0-bust-flustered.webp",
+        "angry": "characters/team-0-bust-angry.webp",
+        "defeated": "characters/team-0-bust-defeated.webp"
+      }
+    },
+    "team-1": {
+      "url": "characters/team-1.webp",
+      "description": "학교 중 · 자기주장이 강한 팀원 (후드 남학생)",
+      "bust": "characters/team-1-bust.webp",
+      "faces": {
+        "normal": "characters/team-1-bust.webp",
+        "smirk": "characters/team-1-bust-smirk.webp",
+        "flustered": "characters/team-1-bust-flustered.webp",
+        "angry": "characters/team-1-bust-angry.webp",
+        "defeated": "characters/team-1-bust-defeated.webp"
+      }
+    },
+    "team-2": {
+      "url": "characters/team-2.webp",
+      "description": "학교 상 · 무책임한 팀원 (금발 여학생)",
+      "bust": "characters/team-2-bust.webp",
+      "faces": {
+        "normal": "characters/team-2-bust.webp",
+        "smirk": "characters/team-2-bust-smirk.webp",
+        "flustered": "characters/team-2-bust-flustered.webp",
+        "angry": "characters/team-2-bust-angry.webp",
+        "defeated": "characters/team-2-bust-defeated.webp"
+      }
+    },
+    "shop-0": {
+      "url": "characters/shop-0.webp",
+      "description": "카페 하 · 중년 남성 손님",
+      "bust": "characters/shop-0-bust.webp",
+      "faces": {
+        "normal": "characters/shop-0-bust.webp",
+        "smirk": "characters/shop-0-bust-smirk.webp",
+        "flustered": "characters/shop-0-bust-flustered.webp",
+        "angry": "characters/shop-0-bust-angry.webp",
+        "defeated": "characters/shop-0-bust-defeated.webp"
+      }
+    },
+    "shop-1": {
+      "url": "characters/shop-1.webp",
+      "description": "카페 중 · 중년 여성 손님",
+      "bust": "characters/shop-1-bust.webp",
+      "faces": {
+        "normal": "characters/shop-1-bust.webp",
+        "smirk": "characters/shop-1-bust-smirk.webp",
+        "flustered": "characters/shop-1-bust-flustered.webp",
+        "angry": "characters/shop-1-bust-angry.webp",
+        "defeated": "characters/shop-1-bust-defeated.webp"
+      }
+    },
+    "shop-2": {
+      "url": "characters/shop-2.webp",
+      "description": "카페 상 · 진상 커플",
+      "bust": "characters/shop-2-bust.webp",
+      "faces": {
+        "normal": "characters/shop-2-bust.webp",
+        "smirk": "characters/shop-2-bust-smirk.webp",
+        "flustered": "characters/shop-2-bust-flustered.webp",
+        "angry": "characters/shop-2-bust-angry.webp",
+        "defeated": "characters/shop-2-bust-defeated.webp"
+      }
+    }
+  },
+  "players": {
+    "f": {
+      "front": "characters/player-f-front.webp",
+      "back": "characters/player-f-back.webp",
+      "description": "여자 주인공"
+    },
+    "m": {
+      "front": "characters/player-m-front.webp",
+      "back": "characters/player-m-back.webp",
+      "description": "남자 주인공"
     }
   }
 }
