@@ -84,8 +84,8 @@ export const MAPS: Record<string, MapDef> = {
     ],
     npcs: [
       { x: 6, y: 7, dir: "down", look: { hairStyle: "short", hair: "#1f1a24", skin: "#f1c39c", shirt: "#ece8ee", tie: "#26305a", pants: "#5a5a62" } },
-      { x: 14, y: 8, dir: "left", look: { hairStyle: "short", glasses: true, hair: "#1f1a24", skin: "#f1c39c", jacket: "#2a2830", shirt: "#ece8ee", tie: "#1a1820", pants: "#2a2830" } },
-      { x: 20, y: 9, dir: "left", look: { hairStyle: "bun", hair: "#3a2a24", skin: "#f1c39c", jacket: "#2a2428", shirt: "#cdb69a", tie: "#cdb69a", pants: "#2a2428", bottom: "skirt" } },
+      { x: 14, y: 8, dir: "left", look: { hairStyle: "bun", hair: "#3a2a24", skin: "#f1c39c", jacket: "#2a2428", shirt: "#cdb69a", tie: "#cdb69a", pants: "#2a2428", bottom: "skirt" } }, /* [수정 hyerinci 12/12] 박과장 = 올림머리 여자 */
+      { x: 20, y: 9, dir: "left", look: { hairStyle: "short", glasses: true, hair: "#1f1a24", skin: "#f1c39c", jacket: "#2a2830", shirt: "#ece8ee", tie: "#1a1820", pants: "#2a2830" } }, /* [수정 hyerinci 12/12] 최부장 = 안경 쓴 남자 */
     ],
   },
   team: {
@@ -105,9 +105,9 @@ export const MAPS: Record<string, MapDef> = {
       { t: "shelf", x: 1, y: 11, w: 3, h: 2 }, { t: "shelf", x: 9, y: 12, w: 6, h: 1 }, { t: "cabinet", x: 19, y: 11, w: 3, h: 2 },
     ],
     npcs: [
-      { x: 7, y: 7, dir: "down", look: { hairStyle: "messy", hair: "#8a6a44", skin: "#f1c39c", jacket: "#2e2c34", shirt: "#8e8c94", tie: "#8e8c94", pants: "#5a6a86", shoes: "#e6e2dc" } },
-      { x: 16, y: 8, dir: "left", look: { hairStyle: "bun", hair: "#d9bf7a", skin: "#f1c39c", shirt: "#cdb08e", tie: "#cdb08e", pants: "#8ea0bc", shoes: "#ece8e2" } },
-      { x: 12, y: 3, dir: "down", look: { hairStyle: "messy", glasses: true, hair: "#1f1a24", skin: "#f1c39c", shirt: "#8a8488", tie: "#8a8488", pants: "#25232a", shoes: "#e6e2dc" } },
+      { x: 7, y: 7, dir: "down", look: { hairStyle: "messy", glasses: true, hair: "#1f1a24", skin: "#f1c39c", shirt: "#8a8488", tie: "#8a8488", pants: "#25232a", shoes: "#e6e2dc" } }, /* [수정 hyerinci 12/12] 학교_하 소극적인 팀원 = 안경 남학생 */
+      { x: 16, y: 8, dir: "left", look: { hairStyle: "messy", hair: "#8a6a44", skin: "#f1c39c", jacket: "#2e2c34", shirt: "#8e8c94", tie: "#8e8c94", pants: "#5a6a86", shoes: "#e6e2dc" } }, /* 학교_중 자기주장이 강한 팀원 = 후드 남학생 */
+      { x: 12, y: 3, dir: "down", look: { hairStyle: "bun", hair: "#d9bf7a", skin: "#f1c39c", shirt: "#cdb08e", tie: "#cdb08e", pants: "#8ea0bc", shoes: "#ece8e2" } }, /* 학교_상 무책임한 팀원 = 금발 여학생 */
     ],
   },
   shop: {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ComponentType, MutableRefObject, ReactNode } from "react";
 import Text from "../locales/ko.json";
+import BeamClash from "./BeamClash";
 import PlayerBack from "./PlayerBack";
 
 /* 처음 GAME START를 눌렀을 때 나오는 체험형 연습. 실패해도 불이익 없이 다시 시도합니다.
@@ -42,7 +43,7 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
   const [composing, setComposing] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [calm, setCalm] = useState({ position: 0, direction: 1 });
-  const [stareGauge, setStareGauge] = useState(0);
+  const [stareGauge, setStareGauge] = useState(50); /* [수정 hyerinci 12/12] 눈빛 줄다리기 위치 (50 = 가운데) */
   const [feverIndex, setFeverIndex] = useState(0);
   const [feverY, setFeverY] = useState(FEVER_START_Y);
   const step = STEPS[stepIndex];
@@ -97,12 +98,13 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
       succeed("SURPRISED", 760);
     } else { setFeedback(Text.ui.calmFail); onTone(160, 0.13); }
   };
+  /* [수정 hyerinci 12/12] 연습 눈빛 줄다리기: 상대가 느리게 되밀고, 상대 눈(100)까지 밀면 성공 */
   const tapStare = () => {
     if (step !== "stare" || phase !== "active") return;
-    const gauge = stareGauge + 1;
+    const gauge = Math.min(100, stareGauge + T.minigame.stareTapPush);
     setStareGauge(gauge);
-    if (gauge >= T.tutorial.stareGoal) { adjust({ mental: -T.advanced.mentalStareWin }); succeed("SURPRISED", 820); }
-    else onTone(300 + gauge * 30, 0.04);
+    if (gauge >= 100) { adjust({ mental: -T.advanced.mentalStareWin }); succeed("SURPRISED", 820); }
+    else onTone(320 + gauge * 4, 0.03);
   };
 
   useEffect(() => {
@@ -112,6 +114,12 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
       if (position > 100) { position = 200 - position; direction = -1; }
       if (position < 0) { position = -position; direction = 1; }
       return { position, direction };
+    });
+    else if (phase === "active" && step === "stare") frameRef.current = (dt) => setStareGauge((old) => {
+      const next = old - T.tutorial.stareOpp * dt;
+      if (next > 0) return next;
+      setFeedback(Text.tutorial.stareRetry); /* 연습이라 밀려도 가운데에서 다시 */
+      return 50;
     });
     else if (phase === "active" && step === "fever") frameRef.current = (dt) => setFeverY((old) => old + (T.advanced.feverLine - FEVER_START_Y) / T.tutorial.feverFallSeconds * dt);
     else frameRef.current = null;
@@ -202,10 +210,9 @@ function TutorialScreen({ T, frameRef, kit, onTone, onFinish }: TutorialProps) {
         <p className="inline-feedback">{feedback}</p>
       </div></div>}
 
-      {step === "stare" && phase !== "result" && <div className="minigame-shade stare-overlay"><div className="stare-backdrop">{Text.ui.stareBackdrop}</div><div className="stare-portrait"><Portrait kind="office" face="ANGRY" /></div><PlayerBack kind="office" /><div className="minigame-card stare-card pixel-panel">
-        <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p className="tutorial-rich">{renderHowText(Text.tutorial.stareHelp.replace("{goal}", String(T.tutorial.stareGoal)))}</p>
-        <div className="stare-meter"><i style={{ width: `${Math.min(100, stareGauge / T.tutorial.stareGoal * 100)}%` }} /></div>
-        <div className="stare-meta"><span>{Text.ui.stareMeter}</span><b>{stareGauge} / {T.tutorial.stareGoal}</b></div>
+      {step === "stare" && phase !== "result" && <div className="minigame-shade stare-overlay"><div className="stare-backdrop">{Text.ui.stareBackdrop}</div><div className="stare-portrait"><Portrait kind="office" face="ANGRY" /></div><PlayerBack kind="office" /><BeamClash big position={stareGauge} surge={false} /><div className="minigame-card stare-card pixel-panel">
+        <p className="event-kicker">{Text.ui.stareEventKicker}</p><h2>{Text.ui.stareTitle}</h2><p className="tutorial-rich">{renderHowText(Text.tutorial.stareHelp.replace("{goal}", String(T.tutorial.stareOpp)))}</p>
+        <p className="inline-feedback">{feedback}</p>
         {phase === "ready" ? <button className="action-button ready-button" onClick={begin}>{Text.ui.readyStart} <b>↵</b></button> : <button className="action-button" onClick={tapStare}>{Text.ui.stareAction}</button>}
       </div></div>}
 

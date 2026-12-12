@@ -35,7 +35,8 @@ export default function PlayerSelect({ initial, onPick, onBack, onTone }: Select
       <div className="select-cards">
         {OPTIONS.map((gender, i) => (
           <button key={gender} className={`select-card pixel-panel${selected === i ? " selected" : ""}`} onMouseEnter={() => setSelected(i)} onClick={() => { onTone(760, 0.1); onPick(gender); }}>
-            <span className="select-art"><img src={(Assets as any).players[gender].front} alt="" draggable={false} /></span>
+            {/* [수정 hyerinci 12/12] 상반신 그림(frontBust)이 있으면 그걸, 없으면 전신(front)을 확대 */}
+            <span className={`select-art${(Assets as any).players[gender].frontBust ? " has-bust" : ""}`}><img src={(Assets as any).players[gender].frontBust ?? (Assets as any).players[gender].front} alt="" draggable={false} /></span>
             <b>{selected === i && "▶ "}{Text.select[gender]}</b>
           </button>
         ))}
