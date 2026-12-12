@@ -682,17 +682,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-
 /* 반박 성공 순간 상대가 맞은 듯 하얗게 번쩍이며 흔들림 (a/b는 연속 성공에도 다시 재생되게) */
 .stage-character.hit-a .portrait { animation: opponent-hit-a 0.5s ease-out; }
 .stage-character.hit-b .portrait { animation: opponent-hit-b 0.5s ease-out; }
-@keyframes opponent-hit-a { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
-@keyframes opponent-hit-b { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(2.2); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
+@keyframes opponent-hit-a { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(1.4); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
+@keyframes opponent-hit-b { 0% { translate: 0; filter: drop-shadow(8px 10px 0 #0b0a1499) brightness(1.4); } 10% { translate: -14px 0; } 25% { translate: 12px 0; } 40% { translate: -8px 0; } 55% { translate: 5px 0; } 70% { translate: -2px 0; } 100% { translate: 0; } }
 
 /* [추가 김홍경 12/10] 당황·언짢음(FLUSTERED) 표정 — 그림이 하나라 색·떨림으로 표현 ([수정 김홍경 12/12] 이모티콘은 뺌) */
-.has-art.face-flustered .portrait-art { filter: saturate(1.2) sepia(0.15) hue-rotate(-12deg) brightness(1.04); animation: flustered-tremble 0.12s steps(2) 10; }
+.has-art.face-flustered .portrait-art { filter: saturate(1.2) sepia(0.15) hue-rotate(-12deg) brightness(1.04); animation: flustered-tremble 0.5s ease-in-out 2; } /* [수정 김홍경 12/12] 0.12s steps(2)×10 → 0.5s 부드럽게 2번 (깜빡임 줄임) */
+.vn-lineup .has-art.face-flustered .portrait-art { animation: none; } /* 인트로 무대에서는 떨림 없이 색만 */
 .face-flustered .brow { top: 41%; height: 4%; }
 .face-flustered .brow.left { transform: rotate(13deg); }
 .face-flustered .brow.right { transform: rotate(-13deg); }
 .face-flustered .mouth { top: 69%; left: 44%; width: 13%; height: 7%; border: 2px solid #783e43; border-radius: 50%; background: #57303a; }
 .mood-flustered .player-back { animation: player-step 360ms steps(4) 1; }
-@keyframes flustered-tremble { 50% { translate: 2px 0; } }
+@keyframes flustered-tremble { 50% { translate: 1px 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .time-spark, .time-danger .time-sec, .time-danger .time-fill, .time-danger .time-bomb, .has-art.face-flustered .portrait-art, .stage-character.hit-a .portrait, .stage-character.hit-b .portrait { animation: none; }
