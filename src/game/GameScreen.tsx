@@ -69,7 +69,7 @@ const T = DebugPanel.define({
     /* [수정 김홍경 11/17] 피버가 문장 → 어절 단위로 바뀌면서 더 빨리 떨어지게 함 (12 → 26, 추가 시간 3초 → 0초)
        중(숙련) 기준 어절 1개 낙하 약 3.5초, 하는 ×0.78, 상은 ×1.2 속도 */
     feverSpeed: { value: 26, min: 5, max: 60, step: 1, label: "피버 어절 낙하 속도 (높을수록 어려움)" },
-    feverExtraSeconds: { value: 0, min: 0, max: 10, step: 0.5, label: "피버 어절 1개 낙하 시간 추가 (초)" },
+    feverExtraSeconds: { value: 1.3, min: 0, max: 10, step: 0.1, label: "피버 문구 1개 낙하 시간 추가 (초)" }, /* [수정 김홍경 12/12] 피버가 너무 빠르다는 의견 → 모든 난이도에서 문구마다 1.3초 더 (0 → 1.3) */
     calmCenter: { value: 55, min: 35, max: 75, step: 1, label: "호흡 성공 구간 위치" },
     /* [추가 김홍경 12/09] 피버 문구가 2~3어절로 길어져서, 3글자를 넘는 글자 하나마다 낙하 시간을 이만큼 더 줌 */
     feverCharSeconds: { value: 0.3, min: 0, max: 1, step: 0.05, label: "피버 문구 글자당 추가 낙하 시간 (초)" },
@@ -101,7 +101,7 @@ const T = DebugPanel.define({
     calmWindow: { value: 28, min: 8, max: 50, step: 1, label: "튜토리얼 호흡 성공 구간 폭" },
     stareGoal: { value: 8, min: 3, max: 30, step: 1, label: "튜토리얼 기싸움 연타 수" },
     /* [수정 김홍경 11/17] 튜토리얼 피버도 어절 단위 → 낙하 시간 15초 → 6초 */
-    feverFallSeconds: { value: 6, min: 2, max: 30, step: 0.5, label: "튜토리얼 피버 어절 낙하 시간 (초)" },
+    feverFallSeconds: { value: 7.3, min: 2, max: 30, step: 0.1, /* [수정 김홍경 12/12] 본 게임과 같이 1.3초 늘림 (6 → 7.3) */ label: "튜토리얼 피버 어절 낙하 시간 (초)" },
   },
   audio: {
     _label: "효과음",
