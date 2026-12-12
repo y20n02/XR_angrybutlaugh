@@ -699,6 +699,9 @@ function GameScreen() {
         setTypedTarget("");
         showBattleFx(errors === 0 ? "perfect" : "win", Math.min(s.mental, T.advanced.mentalHit)); /* [추가 김홍경 12/10] 반박 성공 도장 + 멘탈 데미지 */
         playTone(740, 0.1);
+        /* [추가 김홍경 12/12] 인트로와 같은 "덜덜덜" 소리 (낮은 음 두 개를 150ms 간격으로 7번) + 마지막 "헉" */
+        for (let i = 0; i < 7; i++) window.setTimeout(() => playToneRef.current(i % 2 ? 196 : 247, 0.09), 200 + i * 150);
+        window.setTimeout(() => playToneRef.current(330, 0.28), 200 + 7 * 150 + 60);
         startReaction(next, round.win, next.face, "round");
       } else {
         const next = { ...measured, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerTypo), face: "SMIRK" as Face };
