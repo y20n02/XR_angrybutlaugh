@@ -509,18 +509,19 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
     return () => cancelAnimationFrame(raf);
   }, [mapId]);
 
+  const talk = (index: number) => {
+    const p = player.current!;
+    const opposite: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
+    walkers.current[index].dir = opposite[p.dir];
+    walkers.current[index].next = performance.now() + 4000;
+    if (statusOf(index) === "locked") {
+      onTone(200, 0.08);
+      setBubble({ npc: index, text: npcText(mapId, index).locked, sub: Text.map.lockedHint.replace("{level}", Text.ui.difficultyShort[index - 1]) });
+    } else { onTone(760, 0.1); onTalk(mapId, index); }
+  };
+
   /* 키 입력 */
   useEffect(() => {
-    const talk = (index: number) => {
-      const p = player.current!;
-      const opposite: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
-      walkers.current[index].dir = opposite[p.dir];
-      walkers.current[index].next = performance.now() + 4000;
-      if (statusOf(index) === "locked") {
-        onTone(200, 0.08);
-        setBubble({ npc: index, text: npcText(mapId, index).locked, sub: Text.map.lockedHint.replace("{level}", Text.ui.difficultyShort[index - 1]) });
-      } else { onTone(760, 0.1); onTalk(mapId, index); }
-    };
     const menuItems = [...MAP_IDS, "title"];
     const choose = (index: number) => {
       const item = menuItems[index];
@@ -571,7 +572,7 @@ export default function MapScreen({ mapId, save, onChangeMap, onTalk, onTitle, o
         return (
           <div key={i} ref={(el) => { tagRefs.current[i] = el; }} className={`npc-tag ${state}${isNear ? " near" : ""}`} style={at(w.x, w.y, w.w, 5)}>
             {isNear
-              ? <span className="npc-plate"><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <SpaceKey className="npc-key" />}</span>
+              ? <button type="button" className={w.w > 1 ? "npc-plate pair" : "npc-plate"} disabled={menu !== null} onClick={() => talk(i)}><b>{npcText(mapId, i).name}</b><i>{Text.ui.difficultyShort[i]}</i>{state !== "locked" && <SpaceKey className="npc-key" />}</button>
               : <span className="npc-mark">{state === "locked" ? <LockIcon /> : state === "cleared" ? "✓" : "!"}</span>}
           </div>
         );

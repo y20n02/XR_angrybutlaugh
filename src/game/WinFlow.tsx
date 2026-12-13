@@ -70,7 +70,7 @@ function FillingMedal({ kind, from, to, size }: { kind: MedalKind; from: number;
   );
 }
 
-export default function WinFlow({ reward, children, onTone, onExit, onImpact }: { reward: Reward; children: ReactNode; onTone: (frequency: number, duration?: number) => void; onExit: (to: "map" | "title") => void; onImpact?: (seconds: number) => void /* [추가 12/12] 도장·팡파레 동안 배경음악을 잠깐 줄임 */ }) {
+export default function WinFlow({ reward, children, onTone, onExit, onImpact, onClearEnter }: { reward: Reward; children: ReactNode; onTone: (frequency: number, duration?: number) => void; onExit: (to: "map" | "title") => void; onImpact?: (seconds: number) => void /* [추가 12/12] 도장·팡파레 동안 배경음악을 잠깐 줄임 */; onClearEnter?: () => void /* [추가 12/13] 결과 화면에서 Enter → 랭킹 보기 (Space는 다음으로) */ }) {
   const [step, setStep] = useState<Step>("clear");
   const [ready, setReady] = useState(false);
   const [choice, setChoice] = useState(0);
@@ -110,8 +110,8 @@ export default function WinFlow({ reward, children, onTone, onExit, onImpact }: 
     onExit(choice === 0 ? "map" : "title");
   };
 
-  const latest = useRef({ next, showsChoice, ready });
-  latest.current = { next, showsChoice, ready };
+  const latest = useRef({ next, showsChoice, ready, step, onClearEnter });
+  latest.current = { next, showsChoice, ready, step, onClearEnter };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return;
@@ -119,6 +119,12 @@ export default function WinFlow({ reward, children, onTone, onExit, onImpact }: 
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key) && current.showsChoice) {
         event.preventDefault();
         if (current.ready) { setChoice((old) => 1 - old); onTone(440, 0.05); }
+        return;
+      }
+      /* [추가 12/13] STAGE CLEAR 결과 화면: Enter는 랭킹 창 열기, Space만 다음으로 */
+      if ((event.key === "Enter" || event.code === "NumpadEnter") && current.step === "clear" && current.onClearEnter) {
+        event.preventDefault();
+        if (!event.repeat) { onTone(760, 0.08); current.onClearEnter(); }
         return;
       }
       if (event.code === "Space" || event.key === "Enter" || event.code === "NumpadEnter") {

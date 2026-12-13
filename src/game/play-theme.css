@@ -216,7 +216,18 @@ button:focus-visible, input:focus-visible { outline-color: var(--ui-gold); }
   translate: -50% 0 !important; object-fit: contain; object-position: center bottom;
 }
 .briefing-portrait .portrait.has-bust .portrait-art { height: 104% !important; }
-.select-art.has-bust img { top: auto; bottom: 0; left: 50%; width: auto; height: 100%; translate: -50% 0; }
+/* [복구 12/13] hyerinci 12/13 업로드의 주인공 선택 상반신 그림 배치 (통합본에서 빠졌던 것) */
+.select-art.has-bust img {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px 4px 0;
+  box-sizing: border-box;
+  translate: none;
+  object-fit: contain;
+  object-position: center top;
+}
 .player-back.has-bust img { top: auto; bottom: 0; height: 100%; width: auto; }
 /* 상반신(허리 위) 그림을 화면별로 머리를 위에 고정하고 키움 (그림 아래쪽 허벅지 부분은 칸 밖으로) */
 .vn-portrait .portrait.has-bust .portrait-art { inset: 1% auto auto 50% !important; height: 165% !important; }

@@ -1,0 +1,100 @@
+/* [추가 12/13] 종합 순위표 (김세영 Verse8 순위표 버전의 스타일을 옮겨 옴)
+   --rank-* 변수는 Verse8 편집기 DebugPanel의 '종합 순위표 화면'·'고급 순위표 조작부'에서 조절 (Ranking.tsx) */
+
+/* STAGE CLEAR 결과 아래 순위 줄 */
+.ranking-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-top: 12px; padding: 12px 16px; border-left: 4px solid #ffe180; background: #241e45; color: #ded8ff; font-family: var(--font-ui); font-size: 16px; text-align: left; }
+.ranking-summary-rank, .ranking-summary-best { min-width: 0; }
+.ranking-summary-rank { color: #fff0b0; font-size: 20px; font-weight: 700; white-space: nowrap; }
+.ranking-summary-best { color: #d8d0f5; }
+
+.ranking-pixel-button { display: inline-flex; justify-content: center; align-items: center; min-width: 38px; min-height: 34px; padding: 5px 9px; border: 2px solid #8376cb; border-radius: 0; background: #28234b; box-shadow: 0 4px #433980; color: #e3deff; font-family: var(--font-ui); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.ranking-pixel-button:hover, .ranking-pixel-button:focus-visible, .ranking-pixel-button.is-selected { border-color: #fff2a4; background: #ffe180; box-shadow: 0 4px #a56935; color: #211635; outline: none; }
+.ranking-pixel-button:active { box-shadow: 0 1px #433980; transform: translateY(3px); }
+.ranking-open-button { gap: 10px; width: var(--rank-open-w, 185px); height: var(--rank-open-h, 44px); border-color: #fff2a4; background: #ffe180; box-shadow: 0 4px #a56935; color: #211635; font-size: 14px; transform: translate(var(--rank-open-x, 0px), var(--rank-open-y, 0px)); }
+
+/* 순위표 창 */
+.ranking-overlay { position: absolute; z-index: 100; inset: 0; display: grid; place-items: center; background: #070519e8; color: #edeaff; font-family: var(--font-ui); }
+.ranking-board.pixel-panel { position: relative; display: flex; flex-direction: column; width: min(var(--rank-board-w, 820px), calc(100% - 34px)); max-height: min(var(--rank-board-h, 650px), calc(100% - 26px)); padding: 24px 32px; border: 3px solid #c3bbec; outline: 1px solid #f1edff; background: #0b0a1c; box-shadow: 0 0 0 4px #342c63, 7px 8px #05040f, inset 0 0 0 3px #3d3566; text-align: left; transform: translate(var(--rank-board-x, 0px), var(--rank-board-y, 0px)); }
+.ranking-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid #3c345f; }
+.ranking-header h2 { margin: 0; color: #ffe180; font-size: 32px; white-space: nowrap; }
+.ranking-filters, .ranking-periods { display: flex; align-items: center; gap: 5px; }
+.ranking-filters { justify-content: center; }
+.ranking-periods { justify-content: flex-end; }
+.ranking-filters > .ranking-pixel-button { position: relative; top: var(--rank-filter-y, 0px); left: var(--rank-filter-x, 0px); width: var(--rank-filter-w, 52px); height: var(--rank-filter-h, 34px); min-width: 0; min-height: 0; }
+.ranking-level { min-width: 32px; padding-right: 6px; padding-left: 6px; }
+.ranking-periods > .ranking-pixel-button { position: relative; top: var(--rank-period-y, 0px); left: var(--rank-period-x, 0px); width: var(--rank-period-w, 76px); height: var(--rank-period-h, 34px); min-width: 0; min-height: 0; }
+
+.ranking-nickname-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; margin-top: 8px; padding: 7px 10px; border-left: 3px solid #8376cb; background: #241e45; color: #e3deff; font-size: 13px; }
+.ranking-nickname-current { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ranking-nickname-current b { color: #ffe180; white-space: nowrap; }
+.ranking-nickname-current span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-nickname-form { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.ranking-nickname-form input { position: relative; top: var(--rank-name-y, 0px); left: var(--rank-name-x, 0px); box-sizing: border-box; width: var(--rank-name-w, 190px); height: var(--rank-name-h, 34px); min-width: 0; padding: 4px 8px; border: 2px solid #8376cb; border-radius: 0; background: #0b0a1c; color: #fff0b0; font-family: var(--font-ui); font-size: 13px; }
+.ranking-nickname-form input:focus { border-color: #ffe180; outline: 1px solid #fff2a4; }
+.ranking-nickname-form input::placeholder { color: #9289b9; }
+.ranking-nickname-form button { position: relative; top: var(--rank-name-save-y, 0px); left: var(--rank-name-save-x, 0px); box-sizing: border-box; width: var(--rank-name-save-w, 72px); height: var(--rank-name-save-h, 34px); min-width: 0; min-height: 0; padding: 4px 6px; }
+.ranking-nickname-form button:disabled { opacity: 0.55; cursor: default; }
+.ranking-nickname-message { grid-column: 1 / -1; color: #d9d0f5; font-size: 11px; }
+.ranking-sr-only { position: absolute; overflow: hidden; width: 1px; height: 1px; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+.ranking-table-scroll { min-height: 0; overflow: auto; }
+.ranking-table { width: 100%; margin: 18px 0 10px; border-collapse: collapse; font-size: 14px; table-layout: fixed; text-align: center; }
+.ranking-table caption { position: absolute; overflow: hidden; width: 1px; height: 1px; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.ranking-table th, .ranking-table td { padding: 9px 4px; border-bottom: 1px solid #372f5b; overflow-wrap: anywhere; }
+.ranking-table th { background: #201c39; color: #c9c2e7; font-size: 14px; font-weight: 700; }
+.ranking-table th:first-child { width: 8%; }
+.ranking-table th:nth-child(2) { width: 19%; }
+.ranking-table th:nth-child(3) { width: 13%; }
+.ranking-table th:nth-child(4) { width: 12%; }
+.ranking-table th:nth-child(5), .ranking-table th:nth-child(6) { width: 15%; }
+.ranking-table th:nth-child(7) { width: 18%; }
+.ranking-table tr.ranking-place-1 td:first-child { color: #ffe180; text-shadow: 1px 1px #8b5c1a; }
+.ranking-table tr.ranking-place-2 td:first-child { color: #d6deff; text-shadow: 1px 1px #69729b; }
+.ranking-table tr.ranking-place-3 td:first-child { color: #ed995d; text-shadow: 1px 1px #78451e; }
+.ranking-table tr.is-mine td { background: #42346f; color: #fff0a8; font-weight: 700; }
+.ranking-table tr.is-mine.ranking-place-1 td:first-child { color: #ffe180; }
+.ranking-table tr.is-mine.ranking-place-2 td:first-child { color: #d6deff; }
+.ranking-table tr.is-mine.ranking-place-3 td:first-child { color: #ed995d; }
+/* [추가 12/13] 위 3명과 내 앞뒤 기록 사이 구분 줄 */
+.ranking-table tr.ranking-gap td { padding: 2px 4px; color: #8f86bd; letter-spacing: 0.3em; }
+.ranking-message { margin: 22px 0; color: #c9c2e7; font-size: 15px; text-align: center; }
+
+.ranking-footer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-top: 10px; border-top: 2px solid #3c345f; }
+.ranking-footer > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ranking-footer b { color: #ffe180; font-size: 13px; }
+.ranking-footer span { color: #d1cbed; font-size: 12px; }
+.ranking-back-button { position: relative; top: var(--rank-back-y, 0px); left: var(--rank-back-x, 0px); width: var(--rank-back-w, 210px); height: var(--rank-back-h, 42px); min-width: 160px; border-color: #c3bbec; }
+/* [수정 12/13] ESC 키 아이콘이 버튼 색에 묻혀 안 보여서 크게 + 어두운 테두리·그림자 */
+.ranking-back-button .keycap { margin-left: 10px; font-size: 16px; box-shadow: 0 0.2em 0 #4b4196, 0 0 0 2px #0b0a1c, 2px 3px 0 2px #05040f; }
+.ranking-back-button .keycap-esc b { color: #14122e; font-size: 0.72em; letter-spacing: 0.06em; text-shadow: none; } /* 아래 .ranking-footer b의 노란 글씨가 키 아이콘에 묻지 않게 */
+
+@media (width <= 760px) {
+  .ranking-summary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 8px; font-size: 12px; }
+  .ranking-summary-rank { font-size: 14px; }
+  .ranking-open-button { grid-column: 1 / -1; justify-self: center; }
+  .ranking-board.pixel-panel { padding: 12px 10px 10px; }
+  .ranking-header { grid-template-columns: 1fr auto; gap: 8px; }
+  .ranking-header h2 { font-size: 18px; }
+  .ranking-filters { flex-wrap: wrap; grid-area: 2 / 1 / auto / -1; justify-content: flex-start; }
+  .ranking-periods { grid-area: 1 / 2; }
+  .ranking-nickname-bar { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 7px; }
+  .ranking-nickname-form { justify-content: flex-start; }
+  .ranking-nickname-form input { flex: auto; }
+  .ranking-pixel-button { min-height: 30px; padding: 4px 6px; font-size: 11px; }
+  .ranking-table { min-width: 610px; font-size: 11px; }
+  .ranking-table th { font-size: 10px; }
+  .ranking-table th, .ranking-table td { padding: 7px 3px; }
+  .ranking-footer { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ranking-back-button { grid-column: 1 / -1; justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .ranking-pixel-button { transition: none; } }
+
+/* [추가 12/13] 결과 화면 '랭킹 보기' 버튼: Enter 키 아이콘 + 살짝 빛나서 누르고 싶게 */
+.ranking-open-button .ranking-open-key { font-size: 16px; box-shadow: 0 0.2em 0 #a56935, 0 0 0 2px #211635; }
+.ranking-summary .ranking-open-button { animation: ranking-open-glow 1.4s ease-in-out infinite; }
+.ranking-summary .ranking-open-button:hover, .ranking-summary .ranking-open-button:focus-visible { animation: none; background: #fff2a4; }
+@keyframes ranking-open-glow {
+  0%, 100% { box-shadow: 0 4px #a56935, 0 0 0 0 #ffe18000; }
+  50% { box-shadow: 0 4px #a56935, 0 0 14px 3px #ffe180aa; }
+}
+@media (prefers-reduced-motion: reduce) { .ranking-summary .ranking-open-button { animation: none; } }

@@ -1,3 +1,5 @@
+import { startingSocial, replyReward } from "./social";
+import { judgeReply, replyAccuracy, curseMental, containsProfanity } from "./reply";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react"; /* [추가 김홍경 12/10] TimeBar 스타일 변수용 */
 import Text from "../locales/ko.json";
@@ -8,7 +10,7 @@ import "./intro-tutorial.css";
 import "./battle-layout.css";
 import PlayerBack from "./PlayerBack";
 import IntroScreen from "./IntroScreen";
-import { liveAccuracy as calcLiveAccuracy } from "./hangul";
+import { liveAccuracy as calcLiveAccuracy, keyStrokes } from "./hangul";
 import TutorialScreen from "./TutorialScreen";
 import CalmRace, { raceProgress, raceSeconds } from "./CalmRace"; /* [추가 김홍경 11/17] 분노 조절 → 진정 레이스 */
 import BriefingScreen from "./BriefingScreen";
@@ -25,6 +27,8 @@ import type { TrackId } from "./music/chiptune";
 import { opponentName, setPlayerGender } from "./maps";
 import type { Gender } from "./maps";
 import PlayerSelect from "./PlayerSelect";
+import { RankingBoard, RankingSummary, useRanking } from "./RankingBoard"; /* [추가 12/13] 종합 순위표 (김세영 순위표 버전) */
+import { strokesPerMinute } from "./rankingRules";
 
 /* TUNABLES CONTRACT — read before editing this file.
    1. Gameplay and UI constants live in DebugPanel.define below; read T.* where used.
@@ -51,7 +55,10 @@ const LocalDebugPanel = {
   stat() {},
   frame(raw: number) { return raw; },
 };
-const DebugPanel = (window as any).DebugPanel ?? LocalDebugPanel;
+/* [수정 12/12] 배포(프로덕션) 빌드에는 플랫폼 DebugPanel 참조를 넣지 않음.
+   Verse8 MCP 배포는 플랫폼 shim 없이 'DebugPanel' 참조가 남아 있으면 막기 때문. 배포본은 어차피 스키마 기본값을 쓰므로 플레이어 화면은 같고,
+   npm run dev와 Verse8 미리보기(개발 모드)에서는 지금처럼 플랫폼 패널로 값을 조절할 수 있음. */
+const DebugPanel = import.meta.env.DEV ? ((window as any).DebugPanel ?? LocalDebugPanel) : LocalDebugPanel;
 const T = DebugPanel.define({
   game: {
     _label: "게임 진행",
@@ -164,7 +171,7 @@ const T = DebugPanel.define({
     angerCurse: { value: 50, min: 5, max: 60, step: 1, label: "욕설 분노 증가" },
     socialCurse: { value: 30, min: 5, max: 60, step: 1, label: "욕설 사회생활력 감소" },
     angerSuccess: { value: 10, min: 0, max: 30, step: 1, label: "성공 시 분노 감소" },
-    socialSuccess: { value: 2, min: 0, max: 15, step: 1, label: "성공 시 사회생활력 회복" },
+    socialUnfinished: { value: 10, min: 0, max: 40, step: 1, label: "말끝 흐림 사회생활력 감소" },
     mentalHit: { value: 20, min: 5, max: 40, step: 1, label: "반박 성공 시 상대 멘탈 감소" },
     angerCalmSuccess: { value: 25, min: 5, max: 50, step: 1, label: "진정 레이스 승리 시 분노 감소" },
     angerCalmMiss: { value: 15, min: 0, max: 40, step: 1, label: "진정 레이스 패배 시 분노 증가" },
@@ -172,7 +179,7 @@ const T = DebugPanel.define({
     mentalStareWin: { value: 20, min: 5, max: 40, step: 1, label: "기싸움 성공 상대 멘탈 감소" },
     angerFeverSuccess: { value: 20, min: 5, max: 40, step: 1, label: "피버 완벽 성공 분노 감소" },
     mentalFeverFull: { value: 40, min: 10, max: 60, step: 1, label: "피버 완벽 성공 상대 멘탈 감소" },
-    socialFeverFull: { value: 10, min: 0, max: 25, step: 1, label: "피버 완벽 성공 사회생활력 회복" },
+    socialStareWin: { value: 10, min: 0, max: 25, step: 1, label: "기싸움 성공 사회생활력 회복" },
     angerFeverPartial: { value: 5, min: 0, max: 20, step: 1, label: "피버 절반 이상 성공 분노 감소" },
     mentalFeverPartial: { value: 20, min: 5, max: 40, step: 1, label: "피버 절반 이상 성공 상대 멘탈 감소" },
     mentalFeverOne: { value: 10, min: 0, max: 25, step: 1, label: "피버 1어절 이상 성공 상대 멘탈 감소" },
@@ -213,6 +220,9 @@ const ROUND_VOICE_FOLDERS: Record<ScenarioId, readonly string[]> = {
   team: ["01-passive-member", "02-opinionated-member", "03-irresponsible-member"],
   shop: ["01-male-customer", "02-female-customer", "03-couple"],
 };
+function roundOpeningVoice(scenario: ScenarioId, level: number, roundIndex: number) {
+  return `round-opening-tts/${scenario}/${ROUND_VOICE_FOLDERS[scenario][level]}/${scenario}_l0${level + 1}_r${String(roundIndex + 1).padStart(2, "0")}.mp3`;
+}
 type Screen = "intro" | "tutorial" | "briefing" | "title" | "select" | "map" | "howto" | "scenarios" | "difficulty" | "play" | "ending" | "collection";
 type Mode = "typing" | "reaction" | "calm" | "stare" | "fever";
 type Ending = "win" | "over" | "night" | "blanket" | "done";
@@ -253,6 +263,9 @@ type Session = {
   matchingChars: number;
   targetChars: number;
   typingMilliseconds: number;
+  /* [추가 12/13] 순위표 '평균 타수'용 (김세영 순위표 버전): 반박에 성공한 문장의 두벌식 타수와 그 문장을 입력한 시간만 셈 */
+  rankTypingStrokes: number;
+  rankTypingMs: number;
   inputStarted: number;
   /* [수정 김홍경 11/03] 시작 버튼을 누르기 전 대기 상태 (반박하기·기싸움·피버). true면 시간이 흐르지 않음 */
   waiting?: boolean;
@@ -260,18 +273,6 @@ type Session = {
 };
 
 const STARTING_SAVE: SaveData = { unlocked: { office: 0, team: 0, shop: 0 }, certificates: {} };
-const PROFANITY = [
-  "ㅗ",
-  "씨발", "시발", "씨팔", "시팔", "씨바", "시바", "씨벌", "시벌", "씹팔", "쉬발", "ㅆㅂ", "ㅅㅂ",
-  "병신", "븅신", "빙신", "병쉰", "ㅂㅅ", "개새끼", "개새꺄", "개색기", "개새기", "개쉐끼", "ㄱㅅㄲ",
-  "좆", "존나", "졸라", "존내", "존니", "ㅈㄴ", "지랄", "지럴", "ㅈㄹ", "꺼져", "닥쳐", "닥치고",
-  "엿먹어", "염병", "미친놈", "미친년", "미친새끼", "개같네", "개소리", "개자식",
-];
-
-function containsProfanity(input: string) {
-  const compact = input.normalize("NFC").replace(/[\s\p{P}\p{S}\p{Cf}]+/gu, "");
-  return PROFANITY.some((word) => compact.includes(word));
-}
 
 /* [추가 12/12] 로컬 테스트용 진행 상황 바꾸기 — npm run dev에서만 동작 (배포 버전에서는 무시)
    주소 뒤에 붙이고 새로고침:  http://localhost:5174/?reset
@@ -321,10 +322,9 @@ function getSentence(scenario: ScenarioId, level: number, round: number) {
   return (Text.scenarios as any)[scenario].levels[level].rounds[round];
 }
 
+
 function countErrors(expected: string, actual: string) {
-  const a = Array.from(expected);
-  const b = Array.from(actual);
-  return Math.max(a.length, b.length) - a.reduce((count, char, index) => count + (char === b[index] ? 1 : 0), 0);
+  return judgeReply(expected, actual).errors;
 }
 
 function allowedErrors(level: number) {
@@ -430,6 +430,7 @@ function TimeBar({ remaining, limit, waiting = false }: { remaining: number; lim
 }
 
 function GameScreen() {
+  const ranking = useRanking(); /* [추가 12/13] 종합 순위표: 대결 시작·클리어 기록, 순위표 창 */
   const [screen, setScreen] = useState<Screen>("intro");
   const [tutorialDone, setTutorialDone] = useState(loadTutorialDone);
   const [tutorialReturn, setTutorialReturn] = useState<Screen>("map");
@@ -456,9 +457,9 @@ function GameScreen() {
   const [feverFx, setFeverFx] = useState<FeverFx | null>(null);
   const feverFxId = useRef(0);
   /* [추가 김홍경 12/10] 일반 반박 즉시 피드백: 반박 성공(win/perfect)·오타(typo)·시간 초과(timeout) 때 화면 가운데 도장 + 상대 흔들림 */
-  const [battleFx, setBattleFx] = useState<{ id: number; kind: "win" | "perfect" | "typo" | "timeout"; damage: number } | null>(null);
+  const [battleFx, setBattleFx] = useState<{ id: number; kind: "win" | "perfect" | "typo" | "unfinished" | "timeout"; damage: number } | null>(null);
   const battleFxId = useRef(0);
-  const showBattleFx = (kind: "win" | "perfect" | "typo" | "timeout", damage = 0) => setBattleFx({ id: ++battleFxId.current, kind, damage });
+  const showBattleFx = (kind: "win" | "perfect" | "typo" | "unfinished" | "timeout", damage = 0) => setBattleFx({ id: ++battleFxId.current, kind, damage });
   const showFeverFx = (kind: FeverFx["kind"], s: Session, y: number, combo = 0) => setFeverFx({ id: ++feverFxId.current, kind, index: s.feverIndex, text: getDeadline(s), x: feverLaneX(s.feverIndex), y, combo });
   const [soundOn, setSoundOn] = useState(true);
   const [blanketInput, setBlanketInput] = useState("");
@@ -592,27 +593,35 @@ function GameScreen() {
   const currentScenario = useMemo(() => (Text.scenarios as any)[selectedScenario], [selectedScenario]);
   const runningScenario = session ? (Text.scenarios as any)[session.scenario] : currentScenario;
   const currentRound = session ? getSentence(session.scenario, session.level, session.roundIndex) : null;
-  const roundVoicePath = screen === "play" && session?.mode === "typing" && currentRound
-    ? `round-opening-tts/${session.scenario}/${ROUND_VOICE_FOLDERS[session.scenario][session.level]}/${session.scenario}_l0${session.level + 1}_r${String(session.roundIndex + 1).padStart(2, "0")}.mp3`
+  /* [수정 12/13] '오늘의 상대' 소개 화면에서는 음성을 끄고 대결 라운드에서만 재생 (김세영 12/13 결정으로 되돌림)
+     소개 화면 대사와 1라운드 첫 대사가 같은 음성 파일이라 소개 직후 같은 대사가 두 번 들렸음 */
+  const voicePath = screen === "play" && session?.mode === "typing" && currentRound
+    ? roundOpeningVoice(session.scenario, session.level, session.roundIndex)
     : null;
   const voiceVolume = T.audio.voiceVolume;
   useEffect(() => {
-    if (!roundVoicePath || !soundOn || voiceVolume <= 0) return;
-    const voice = new Audio(import.meta.env.BASE_URL + roundVoicePath);
+    if (!voicePath || !soundOn || voiceVolume <= 0) return;
+    const voice = new Audio(import.meta.env.BASE_URL + voicePath);
     voice.volume = voiceVolume;
     /* [추가 12/12] 상대 목소리가 나오는 동안 배경음악을 줄였다가 끝나면 원래대로 */
-    voice.addEventListener("playing", () => music.duck(0.35));
-    voice.addEventListener("ended", () => music.duck(1));
+    const lowerMusic = () => music.duck(0.35);
+    const restoreMusic = () => music.duck(1);
+    voice.addEventListener("playing", lowerMusic);
+    voice.addEventListener("ended", restoreMusic);
+    voice.addEventListener("error", restoreMusic);
     void voice.play().catch(() => {
       // A missing clip or browser playback restriction must not interrupt the round.
     });
     return () => {
-      music.duck(1);
+      voice.removeEventListener("playing", lowerMusic);
+      voice.removeEventListener("ended", restoreMusic);
+      voice.removeEventListener("error", restoreMusic);
+      restoreMusic();
       voice.pause();
       voice.removeAttribute("src");
       voice.load();
     };
-  }, [roundVoicePath, soundOn, voiceVolume]);
+  }, [screen, voicePath, soundOn, voiceVolume]);
 
   const activeTarget = session?.mode === "fever" ? getDeadline(session) : session?.mode === "typing" ? currentRound?.target : "";
   const feverDifficulty = session ? session.level === 0 ? T.advanced.feverEasyScale : session.level === 1 ? 1 : T.advanced.feverHardScale : 1;
@@ -628,15 +637,16 @@ function GameScreen() {
 
   const startScenario = (id: ScenarioId, level: number) => {
     setSelectedScenario(id);
+    ranking.beginRun(id, level); /* [추가 12/13] 순위 서버에 대결 시작 시각을 남김 */
     setBattleFx(null); /* [추가 김홍경 12/10] 지난 대결의 효과가 다시 재생되지 않게 */
     const now = performance.now();
     setSession({
       scenario: id, level, mode: "typing", roundIndex: 0, completed: 0, input: "", remaining: limitFor(level),
-      anger: 0, social: T.advanced.socialMax, mental: T.advanced.mentalMax, curses: 0, feedback: "", face: "NORMAL", reactionKind: "round",
+      anger: 0, social: startingSocial(T.advanced.socialMax), mental: T.advanced.mentalMax, curses: 0, feedback: "", face: "NORMAL", reactionKind: "round",
       calmConsumed: false, stareDone: false, feverDone: false, calmPosition: 0, calmDirection: 1,
       stareRemaining: stareSecondsFor(level), stareGauge: 50, stareSurgeAt: 0, feverIndex: 0, feverY: -14,
       feverHits: 0, combo: 0, feverWon: false, stareWon: false, misses: [], typedChars: 0, matchingChars: 0,
-      targetChars: 0, typingMilliseconds: 0, inputStarted: now, blanketIndex: 0, waiting: true,
+      targetChars: 0, typingMilliseconds: 0, rankTypingStrokes: 0, rankTypingMs: 0, inputStarted: now, blanketIndex: 0, waiting: true,
     });
     setTypedTarget("");
     setComposing(false);
@@ -698,6 +708,8 @@ function GameScreen() {
   };
 
   const finishWin = (next: Session) => {
+    /* [추가 12/13] 클리어 기록을 순위 서버에 올림 (평균 타수·종합 점수는 서버가 계산) */
+    ranking.submitClear({ scenario: next.scenario, difficulty: next.level, validStrokes: next.rankTypingStrokes, typingMs: Math.round(next.rankTypingMs), accuracy: next.targetChars ? next.matchingChars / next.targetChars * INTERNAL.percentMax : INTERNAL.percentMax, feverHits: next.feverDone ? next.feverHits : 0, feverTotal: next.feverDone ? feverWordsOf(next).length : 0, stareWon: next.stareWon });
     const updated: SaveData = {
       ...save,
       unlocked: { ...save.unlocked, [next.scenario]: Math.max(save.unlocked[next.scenario], Math.min(2, next.level + 1)) },
@@ -754,9 +766,7 @@ function GameScreen() {
     if (!s || s.mode !== "typing" || screenRef.current !== "play") return;
     const round = getSentence(s.scenario, s.level, s.roundIndex);
     const currentInput = Array.from(s.input);
-    const targetInput = Array.from(round.target);
-    const targetLength = targetInput.length;
-    const matchedInput = currentInput.filter((char, index) => char === targetInput[index]).length;
+    const { length: targetLength, matching: matchedInput } = judgeReply(round.target, s.input);
     const next = { ...s, anger: Math.min(T.advanced.angerMax, s.anger + typingPenalty(T.advanced.angerTimeout, s.level)), social: Math.max(0, s.social - typingPenalty(T.advanced.socialTimeout, s.level)), misses: [...s.misses, round.target], face: "SMIRK" as Face, typedChars: s.typedChars + currentInput.length, matchingChars: s.matchingChars + matchedInput, targetChars: s.targetChars + targetLength, typingMilliseconds: s.typingMilliseconds + (performance.now() - s.inputStarted) };
     showBattleFx("timeout"); /* [추가 김홍경 12/10] 시간 초과 도장 */
     if (!clearResult(next)) startReaction(next, round.timeout, "ANNOYED", "round");
@@ -779,7 +789,7 @@ function GameScreen() {
     /* [수정 김홍경 11/17] 어절 단위로 바뀌어 판정을 비율로: 전부 성공 / 절반 이상 / 1개 이상 / 0개 */
     const feverCount = feverWordsOf(s).length;
     const next: Session = count === feverCount
-      ? { ...s, mental: Math.max(0, s.mental - T.advanced.mentalFeverFull), anger: Math.max(0, s.anger - T.advanced.angerFeverSuccess), social: Math.min(T.advanced.socialMax, s.social + T.advanced.socialFeverFull), feverWon: true, face: "DEFEATED" }
+      ? { ...s, mental: Math.max(0, s.mental - T.advanced.mentalFeverFull), anger: Math.max(0, s.anger - T.advanced.angerFeverSuccess), feverWon: true, face: "DEFEATED" }
       : count >= feverCount / 2
         ? { ...s, mental: Math.max(0, s.mental - T.advanced.mentalFeverPartial), anger: Math.max(0, s.anger - T.advanced.angerFeverPartial), feverWon: false, face: "SURPRISED" }
         : count >= 1
@@ -838,24 +848,37 @@ function GameScreen() {
         setSession({ ...s, feedback: Text.ui.tooEarly });
         return;
       }
+      const { errors, matching, style, length, unfinished } = judgeReply(round.target, typed);
       if (isProfane) {
-        const next = { ...s, anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerCurse), social: Math.max(0, s.social - T.advanced.socialCurse), curses: s.curses + 1, misses: [...s.misses, round.target], typedChars: s.typedChars + Array.from(typed).length, targetChars: s.targetChars + Array.from(round.target).length, typingMilliseconds: s.typingMilliseconds + elapsed, face: "ANGRY" as Face };
+        const next = { ...s, mental: curseMental(s.mental), anger: Math.min(T.advanced.angerMax, s.anger + T.advanced.angerCurse), social: Math.max(0, s.social - T.advanced.socialCurse), curses: s.curses + 1, misses: [...s.misses, round.target], typedChars: s.typedChars + Array.from(typed).length, targetChars: s.targetChars + length, typingMilliseconds: s.typingMilliseconds + elapsed, face: "ANGRY" as Face };
         setTypedTarget("");
         if (!clearResult(next)) startReaction(next, round.curse, "ANGRY", "round");
         return;
       }
-      const errors = countErrors(round.target, typed);
-      const matching = Math.max(0, Array.from(round.target).length - errors);
-      const measured: Session = { ...s, typedChars: s.typedChars + Array.from(typed).length, matchingChars: s.matchingChars + matching, targetChars: s.targetChars + Array.from(round.target).length, typingMilliseconds: s.typingMilliseconds + elapsed };
-      if (errors <= allowedErrors(s.level)) {
-        const next = { ...measured, mental: Math.max(0, s.mental - T.advanced.mentalHit), anger: Math.max(0, s.anger - T.advanced.angerSuccess), social: Math.min(T.advanced.socialMax, s.social + T.advanced.socialSuccess), face: "FLUSTERED" as Face /* [수정 김홍경 12/10] SURPRISED → 당황·언짢음 */, calmConsumed: s.anger - T.advanced.angerSuccess < T.game.angerThreshold ? false : s.calmConsumed };
+      const measured: Session = { ...s, typedChars: s.typedChars + Array.from(typed).length, matchingChars: s.matchingChars + matching, targetChars: s.targetChars + length, typingMilliseconds: s.typingMilliseconds + elapsed };
+      if (unfinished) {
+        const loss = Math.min(s.social, T.advanced.socialUnfinished);
+        const next = { ...measured, social: s.social - loss, misses: [...s.misses, round.target] };
+        const lines = Text.ui.unfinishedReplies;
         setTypedTarget("");
-        showBattleFx(errors === 0 ? "perfect" : "win", Math.min(s.mental, T.advanced.mentalHit)); /* [추가 김홍경 12/10] 반박 성공 도장 + 멘탈 데미지 */
+        if (!clearResult(next)) {
+          showBattleFx("unfinished", loss);
+          startReaction(next, lines[Math.floor(Math.random() * lines.length)], "SMIRK", "round");
+          playTone(260, 0.17);
+        }
+        return;
+      }
+      if (errors <= allowedErrors(s.level)) {
+        const next = { ...measured, rankTypingStrokes: s.rankTypingStrokes + keyStrokes(round.target), rankTypingMs: s.rankTypingMs + elapsed, mental: Math.max(0, s.mental - T.advanced.mentalHit), anger: Math.max(0, s.anger - T.advanced.angerSuccess), social: Math.min(T.advanced.socialMax, s.social + replyReward(T.advanced, levelRoundCount(s.level), s.roundIndex)), face: "FLUSTERED" as Face /* [수정 김홍경 12/10] SURPRISED → 당황·언짢음 */, calmConsumed: s.anger - T.advanced.angerSuccess < T.game.angerThreshold ? false : s.calmConsumed };
+        setTypedTarget("");
+        showBattleFx(!style && errors === 0 ? "perfect" : "win", Math.min(s.mental, T.advanced.mentalHit)); /* [추가 김홍경 12/10] 반박 성공 도장 + 멘탈 데미지 */
         playTone(740, 0.1);
         /* [추가 김홍경 12/12] 인트로와 같은 "덜덜덜" 소리 (낮은 음 두 개를 150ms 간격으로 7번) + 마지막 "헉" */
         for (let i = 0; i < 7; i++) window.setTimeout(() => playToneRef.current(i % 2 ? 196 : 247, 0.09), 200 + i * 150);
         window.setTimeout(() => playToneRef.current(330, 0.28), 200 + 7 * 150 + 60);
-        startReaction(next, round.win, next.face, "round");
+        const lines = style && Text.ui.replyReactions[style];
+        const message = lines ? lines[Math.floor(Math.random() * lines.length)] : round.win;
+        startReaction(next, message, style ? "ANNOYED" : next.face, "round");
       } else {
         const next = { ...measured, anger: Math.min(T.advanced.angerMax, s.anger + typingPenalty(T.advanced.angerTypo, s.level)), face: "SMIRK" as Face };
         setTypedTarget("");
@@ -886,7 +909,7 @@ function GameScreen() {
 
   /* [수정 hyerinci 12/12] 눈빛 줄다리기: Space 한 번에 stareTapPush만큼 상대 쪽으로 밀고, 100에 닿으면 승리 */
   const winStare = (s: Session) => {
-    const next = { ...s, mode: "reaction" as Mode, stareGauge: Math.max(s.stareGauge, 50), mental: Math.max(0, s.mental - T.advanced.mentalStareWin), face: "SURPRISED" as Face, stareWon: true, feedback: Text.ui.stareSuccess, reactionKind: "event" as const };
+    const next = { ...s, mode: "reaction" as Mode, stareGauge: Math.max(s.stareGauge, 50), mental: Math.max(0, s.mental - T.advanced.mentalStareWin), face: "SURPRISED" as Face, social: Math.min(T.advanced.socialMax, s.social + T.advanced.socialStareWin), stareWon: true, feedback: Text.ui.stareSuccess, reactionKind: "event" as const };
     setSession(next); playTone(820, 0.12);
   };
   const tapStare = () => {
@@ -954,9 +977,10 @@ function GameScreen() {
   };
 
   const displayedAccuracy = session?.targetChars ? Math.round(session.matchingChars / session.targetChars * INTERNAL.percentMax) : INTERNAL.percentMax;
-  const averageWpm = session?.typingMilliseconds ? Math.round(session.typedChars / INTERNAL.typingUnit / (session.typingMilliseconds / INTERNAL.millisecondsPerSecond / INTERNAL.secondsPerMinute)) : 0;
+  /* [수정 12/13] 평균 타이핑 속도: 글자 수 ÷ 5(영어 WPM 방식) → 순위표와 같은 실제 분당 타수 (성공한 문장의 두벌식 타수 ÷ 입력 시간) */
+  const averageCpm = session ? strokesPerMinute(session.rankTypingStrokes, session.rankTypingMs) : 0;
   /* [수정 12/12] 치는 중인 글자도 바로 판정 → 오타 치면 즉시 내려가고, 고치면 다시 올라감 (hangul.ts) */
-  const liveAccuracy = calcLiveAccuracy(typedTarget, activeTarget);
+  const liveAccuracy = session?.mode === "typing" ? replyAccuracy(typedTarget, activeTarget ?? "") : calcLiveAccuracy(typedTarget, activeTarget);
   /* [추가 12/12] 대결 입력창 아래 한 줄: 시작 전 안내 → 시작 후엔 욕설/틀림이 있을 때만 멘트 */
   const typingNote: { text: string; tone: "ready" | "warn" | "calm" } | null = session?.mode !== "typing" ? null
     : session.waiting ? { text: Text.ui.countdown, tone: "ready" }
@@ -985,6 +1009,9 @@ function GameScreen() {
     window.addEventListener("keydown", unlock);
     return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
   }, []);
+  /* [추가 12/13] 게임이 iframe 안에 있으면(Verse8 게임 페이지, VS Code 미리보기) 처음엔 키보드 포커스가 바깥 페이지에 있어서
+     첫 화면에서 Enter가 안 먹고 클릭해야만 넘어갔음 → 게임을 열자마자 포커스를 게임 쪽으로 가져옴 */
+  useEffect(() => { window.focus(); }, []);
   /* [추가 12/12] 욕설 경고가 한 칸 찰 때 경고음 (칸이 늘수록 더 높게) */
   const curseCount = session?.curses ?? 0;
   const lastCurses = useRef(curseCount);
@@ -1023,7 +1050,7 @@ function GameScreen() {
 
         {screen === "briefing" && <BriefingScreen scenarioId={selectedScenario} level={briefingLevel} Portrait={Portrait} onTone={playTone} onStart={() => startScenario(selectedScenario, briefingLevel)} onBack={() => setScreen("map")} />}
 
-        {screen === "title" && <TitleScreen mapId={selectedScenario} collectionCount={Object.keys(save.certificates).length} soundOn={soundOn} onToggleSound={() => setSoundOn((value) => !value)} onStart={(id) => { setSelectedScenario(id as ScenarioId); startGame(); }} onHowTo={() => setScreen("howto")} onCollection={() => setScreen("collection")} onTone={playTone} />}
+        {screen === "title" && <TitleScreen mapId={selectedScenario} collectionCount={Object.keys(save.certificates).length} soundOn={soundOn} onToggleSound={() => setSoundOn((value) => !value)} onStart={(id) => { setSelectedScenario(id as ScenarioId); startGame(); }} onHowTo={() => setScreen("howto")} onCollection={() => setScreen("collection")} onRankings={() => ranking.openBoard(selectedScenario, save.unlocked[selectedScenario], Text.leaderboard.backTitle)} onTone={playTone} />}
 
         {screen === "select" && <PlayerSelect initial={playerGender} onPick={pickPlayer} onBack={() => setScreen("title")} onTone={playTone} />}
 
@@ -1083,8 +1110,8 @@ function GameScreen() {
           {/* [추가 김홍경 12/10] 일반 반박 즉시 피드백 도장 (성공: 금빛 + 멘탈 데미지 / 오타: 빨강 / 시간 초과: 💥) */}
           {battleFx && <div key={battleFx.id} className={`battle-fx battle-fx-${battleFx.kind}`} aria-live="polite">
             {(battleFx.kind === "win" || battleFx.kind === "perfect") && <span className="battle-fx-burst" aria-hidden="true" />}
-            <b className="battle-fx-stamp">{battleFx.kind === "perfect" ? Text.ui.battlePerfectFx : battleFx.kind === "win" ? Text.ui.battleWinFx : battleFx.kind === "typo" ? Text.ui.battleTypoFx : `💥 ${Text.ui.battleTimeoutFx}`}</b>
-            {battleFx.damage > 0 && <span className="battle-fx-damage">{Text.ui.battleDamageFx.replace("{value}", String(battleFx.damage))}</span>}
+            <b className="battle-fx-stamp">{battleFx.kind === "perfect" ? Text.ui.battlePerfectFx : battleFx.kind === "win" ? Text.ui.battleWinFx : battleFx.kind === "unfinished" ? Text.ui.battleUnfinishedFx : battleFx.kind === "typo" ? Text.ui.battleTypoFx : `💥 ${Text.ui.battleTimeoutFx}`}</b>
+            {battleFx.damage > 0 && <span className="battle-fx-damage">{(battleFx.kind === "unfinished" ? Text.ui.unfinishedLoss : Text.ui.battleDamageFx).replace("{value}", String(battleFx.damage))}</span>}
           </div>}
           {session.mode === "typing" && <p key={session.roundIndex} className="battle-taunt"><span>“{currentRound.taunt}”</span></p>}
           {session.mode === "typing" && <div className="dialog-panel pixel-panel">
@@ -1169,10 +1196,11 @@ function GameScreen() {
         </section>}
 
         {screen === "ending" && session && <section className={`ending-scene ending-${ending} ${ending === "night" || ending === "blanket" || ending === "done" ? "night-scene" : ""}`}>
-          {ending === "win" && reward && <WinFlow key={`${session.scenario}-${session.level}-${session.completed}`} reward={reward} onTone={playTone} onImpact={(seconds) => music.duck(0.25, seconds)} onExit={(to) => setScreen(to)}>{/* [수정 12/12] 결과 화면 → Space → 컬렉션 진척도 / 자격 인증 도장 / 만렙 축하 */}
+          {ending === "win" && reward && <WinFlow key={`${session.scenario}-${session.level}-${session.completed}`} reward={reward} onTone={playTone} onImpact={(seconds) => music.duck(0.25, seconds)} onExit={(to) => setScreen(to)} onClearEnter={() => ranking.openBoard(session.scenario, session.level)}>{/* [수정 12/12] 결과 화면 → Space → 컬렉션 진척도 / 자격 인증 도장 / 만렙 축하 */}
             <div className="ending-content win-content pixel-panel">
               <h1>{Text.ui.clearTitle}</h1><h2 className="clear-quote">「{Text.ui.finalLine}」</h2>{/* [수정 12/12] 위·아래 부가 문구를 빼고 마무리 문장만 두 줄로 */}
-              <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageWpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
+              <div className="result-grid"><Stat label={Text.ui.accuracy} value={`${displayedAccuracy}%`} /><Stat label={Text.ui.speed} value={Text.ui.wpm.replace("{value}", String(averageCpm))} /><Stat label={Text.ui.social} value={`${session.social}`} /><Stat label={Text.ui.anger} value={`${session.anger}`} /><Stat label={`${Text.ui.feverResult} / ${Text.ui.stareResult}`} value={`${session.feverWon ? Text.ui.won : Text.ui.notWon} / ${session.stareWon ? Text.ui.won : Text.ui.notWon}`} /><Stat label={Text.ui.rating} value={titleCaseRank(session)} /></div>
+              <RankingSummary submission={ranking.submission} onOpen={() => ranking.openBoard(session.scenario, session.level)} />{/* [추가 12/13] 이번 주 순위 · 개인 최고 기록 · 순위표 보기 */}
             </div>
           </WinFlow>}
           {ending === "over" && <div className="ending-content over-content pixel-panel"><p className="eyebrow">{Text.ui.overKicker}</p><h1>{Text.ui.overline}</h1><h2>「{Text.ui.overSub}」</h2><p className="over-reason">{session.curses >= T.advanced.curseLimit ? Text.ui.curseCount.replace("{count}", String(session.curses)) : session.anger >= T.advanced.angerMax ? Text.ui.anger : Text.ui.social}</p><button className="action-button" onClick={beginBlanket}>{Text.ui.next} <EnterKey className="btn-key" /></button>{/* [수정 김홍경 11/17] Enter로 진행 표시 ▶ → ↵ */}</div>}
@@ -1203,6 +1231,7 @@ function GameScreen() {
           })()}
         </section>}
         <div className="frame-corner corner-tl" /><div className="frame-corner corner-tr" /><div className="frame-corner corner-bl" /><div className="frame-corner corner-br" />
+        <RankingBoard open={ranking.open} initial={ranking.filter} backLabel={ranking.backLabel} onClose={ranking.closeBoard} />
       </div>
     </main>
   );

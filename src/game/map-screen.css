@@ -10,7 +10,14 @@
 }
 .npc-tag.cleared .npc-mark { background: #8be08b; animation: none; }
 .npc-tag.locked .npc-mark { background: #b9b6cc; color: #4a4760; animation: none; }
+/* The nameplate and the character below it share one talk button. */
+.npc-plate::after {
+  content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  width: 7.41cqh; height: 9.72cqh; /* 16px tile + 5px tag gap on a 216px map */
+}
+.npc-plate.pair::after { width: 14.82cqh; }
 .npc-plate {
+  pointer-events: auto;
   display: flex; align-items: center; gap: 0.8cqh; padding: 0.5cqh 1cqh; white-space: nowrap;
   border: 0.35cqh solid #2a2230; background: #fffaf0; color: #2a2230; font-size: 2.3cqh; box-shadow: 0.35cqh 0.35cqh 0 #2a223099;
 }

@@ -24,6 +24,11 @@ export function toKeys(text: string): string {
   return keys;
 }
 
+/** [추가 12/13] 자판을 누르는 횟수 (두벌식 유효 타수). 예) "과" → 3, "닭" → 4 — 순위표 '평균 타수' */
+export function keyStrokes(text: string): number {
+  return Array.from(toKeys(text)).length;
+}
+
 /** 입력한 지점까지의 정확도(0~100). 아무것도 안 쳤으면 0 */
 export function liveAccuracy(typed: string, target: string): number {
   const typedChars = Array.from(typed);
