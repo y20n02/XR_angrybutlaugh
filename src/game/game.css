@@ -75,7 +75,7 @@
 .brand-mark { color: #f3c86c; font-weight: 900; }
 .top-center { color: #a99a81; }
 /* [수정 김홍경 11/03] 글자가 커져서 '효과음 켜짐'이 두 줄로 꺾이지 않게 너비 자동 + 줄바꿈 금지 */
-.sound-toggle { position: relative; top: var(--sound-y, 0px); display: flex; align-items: center; gap: 6px; width: auto; white-space: nowrap; height: var(--sound-h, 28px); border: 0; background: transparent; color: #f3c86c; cursor: pointer; font-size: 18px; transform: translateX(var(--sound-x, 0px)); }
+.sound-toggle { position: relative; top: var(--sound-y, 0px); display: flex; align-items: center; gap: 6px; width: auto; white-space: nowrap; height: var(--sound-h, 28px); border: 0; background: transparent; color: #f3c86c; cursor: var(--cursor-pointer); font-size: 18px; transform: translateX(var(--sound-x, 0px)); }
 .sound-toggle span { color: #a99a81; font-size: 13px; }
 
 .frame-corner {
@@ -90,8 +90,8 @@
 .corner-bl { bottom: 8px; left: 8px; border-bottom: 2px solid #f3c86c; border-left: 2px solid #f3c86c; }
 .corner-br { right: 8px; bottom: 8px; border-right: 2px solid #f3c86c; border-bottom: 2px solid #f3c86c; }
 
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; }
+button { cursor: var(--cursor-pointer); }
+button:disabled { cursor: var(--cursor-default); }
 button:focus-visible, input:focus-visible { outline: 2px solid #f3c86c; outline-offset: 3px; }
 
 /* [수정 김홍경 11/17] 무대 안 맨 아래 가운데 (모서리 장식·하단 정보 줄과 안 겹치게) */

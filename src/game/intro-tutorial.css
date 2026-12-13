@@ -1,7 +1,7 @@
 /* 인트로 — 90년대 PC 비주얼노벨 스타일 (IntroScreen.tsx)
    장식 기둥 + 가운데 장면 창 + 아래 대사창. 크기는 화면 틀 높이 기준(cqh) */
 .vn-screen {
-  position: absolute; inset: 0; container-type: size; overflow: hidden; cursor: pointer;
+  position: absolute; inset: 0; container-type: size; overflow: hidden; cursor: var(--cursor-pointer);
   background: #1a1830; font-family: var(--font-read);
 }
 
@@ -165,7 +165,7 @@
 .vn-gate-dialog p { display: flex; padding-right: 0; }
 
 /* [추가 12/12] 건너뛰기 버튼: ESC 글자 → ESC 키 아이콘 + '건너뛰기' / 아래 조작 안내 → 키 아이콘 */
-.vn-skip { display: inline-flex; align-items: center; gap: 0.7em; cursor: pointer; }
+.vn-skip { display: inline-flex; align-items: center; gap: 0.7em; cursor: var(--cursor-pointer); }
 .vn-skip .keycap { font-size: 0.9em; }
 .skip-key-button { display: inline-flex; align-items: center; gap: 0.5em; }
 .skip-key-button .keycap { font-size: 0.85em; }

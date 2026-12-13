@@ -7,7 +7,7 @@
 .ranking-summary-rank { color: #fff0b0; font-size: 20px; font-weight: 700; white-space: nowrap; }
 .ranking-summary-best { color: #d8d0f5; }
 
-.ranking-pixel-button { display: inline-flex; justify-content: center; align-items: center; min-width: 38px; min-height: 34px; padding: 5px 9px; border: 2px solid #8376cb; border-radius: 0; background: #28234b; box-shadow: 0 4px #433980; color: #e3deff; font-family: var(--font-ui); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.ranking-pixel-button { display: inline-flex; justify-content: center; align-items: center; min-width: 38px; min-height: 34px; padding: 5px 9px; border: 2px solid #8376cb; border-radius: 0; background: #28234b; box-shadow: 0 4px #433980; color: #e3deff; font-family: var(--font-ui); font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: var(--cursor-pointer); }
 .ranking-pixel-button:hover, .ranking-pixel-button:focus-visible, .ranking-pixel-button.is-selected { border-color: #fff2a4; background: #ffe180; box-shadow: 0 4px #a56935; color: #211635; outline: none; }
 .ranking-pixel-button:active { box-shadow: 0 1px #433980; transform: translateY(3px); }
 .ranking-open-button { gap: 10px; width: var(--rank-open-w, 185px); height: var(--rank-open-h, 44px); border-color: #fff2a4; background: #ffe180; box-shadow: 0 4px #a56935; color: #211635; font-size: 14px; transform: translate(var(--rank-open-x, 0px), var(--rank-open-y, 0px)); }
@@ -33,7 +33,7 @@
 .ranking-nickname-form input:focus { border-color: #ffe180; outline: 1px solid #fff2a4; }
 .ranking-nickname-form input::placeholder { color: #9289b9; }
 .ranking-nickname-form button { position: relative; top: var(--rank-name-save-y, 0px); left: var(--rank-name-save-x, 0px); box-sizing: border-box; width: var(--rank-name-save-w, 72px); height: var(--rank-name-save-h, 34px); min-width: 0; min-height: 0; padding: 4px 6px; }
-.ranking-nickname-form button:disabled { opacity: 0.55; cursor: default; }
+.ranking-nickname-form button:disabled { opacity: 0.55; cursor: var(--cursor-default); }
 .ranking-nickname-message { grid-column: 1 / -1; color: #d9d0f5; font-size: 11px; }
 .ranking-sr-only { position: absolute; overflow: hidden; width: 1px; height: 1px; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 

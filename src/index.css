@@ -14,4 +14,14 @@ body {
 
 button, input { font: inherit; }
 button { color: inherit; }
+
+/* 픽셀 커서 (src/assets/cursors, 16×16 픽셀을 2배로): 기본 화살표 · 누를 수 있는 곳은 손가락 장갑 · 입력칸은 금색 I자 */
+:root {
+  --cursor-default: url("./assets/cursors/arrow.svg") 1 1, default;
+  --cursor-pointer: url("./assets/cursors/hand.svg") 11 1, pointer;
+  --cursor-text: url("./assets/cursors/text.svg") 15 15, text;
+}
+html, body { cursor: var(--cursor-default); }
+button, a, [role="button"], label, summary, select { cursor: var(--cursor-pointer); }
+input, textarea, [contenteditable="true"] { cursor: var(--cursor-text); }
 ::selection { background: #f2c14e; color: #17131e; }

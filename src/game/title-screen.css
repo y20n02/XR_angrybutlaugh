@@ -67,7 +67,7 @@
 }
 
 /* [추가 12/12] 타이틀 효과음 버튼: ON/OFF 글자 대신 스피커 아이콘 */
-.px-sound { display: flex; align-items: center; justify-content: center; padding: 0.8cqh 1.6cqh; cursor: pointer; }
+.px-sound { display: flex; align-items: center; justify-content: center; padding: 0.8cqh 1.6cqh; cursor: var(--cursor-pointer); }
 .px-sound .sound-icon { width: 4cqh; height: 3.4cqh; }
 .px-sound.is-off { background: #9c97c4dd; }
 .px-sound:active { transform: translate(0.3cqh, 0.3cqh); box-shadow: 0.1cqh 0.1cqh 0 #2a2230; }
